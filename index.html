@@ -92,12 +92,22 @@
   .timer-overlay .timer-tiempo{font-size:48px;font-weight:700;text-align:center;color:var(--accent);margin:8px 0}
   .timer-overlay .timer-barra{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin-bottom:10px}
   .timer-overlay .timer-barra div{height:100%;background:var(--accent);border-radius:4px;transition:width 1s linear}
+  .timer-overlay .timer-aviso{font-size:11px;color:var(--muted);text-align:center;margin-bottom:10px;line-height:1.3}
   .timer-overlay .timer-acciones{display:flex;gap:8px}
   .timer-overlay .timer-acciones button{flex:1;padding:10px;border-radius:8px;border:none;font-size:14px;font-weight:600;background:var(--border);color:var(--text)}
   .contador-series{font-size:13px;color:var(--muted);margin-top:6px}
   .contador-series strong{color:var(--accent)}
   .calentamiento-lista{background:var(--bg);border-radius:8px;padding:10px;margin-bottom:8px;border:1px solid var(--border)}
   .calentamiento-lista .item{font-size:13px;padding:4px 0;color:var(--text)}
+  .reps-input{display:flex;gap:8px;align-items:center;margin-top:6px}
+  .reps-input input{flex:1;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:16px}
+  .reps-input button{padding:10px 16px;border-radius:8px;border:none;background:var(--accent);color:#0f172a;font-weight:700;font-size:14px}
+  .calendario{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+  .calendario .dia{aspect-ratio:1;border-radius:6px;background:var(--bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)}
+  .calendario .dia.completo{background:var(--accent);color:#0f172a;font-weight:700;border-color:var(--accent)}
+  .calendario .dia.parcial{background:var(--heat-mid);color:#0f172a;font-weight:700;border-color:var(--heat-mid)}
+  .calendario .dia.vacio{background:var(--bg)}
+  .calendario .dia.header{background:none;border:none;font-weight:700;color:var(--muted);font-size:10px}
 </style>
 </head>
 <body>
@@ -141,10 +151,8 @@
     <div id="sugerencias-hoy"></div>
   </div>
   <div class="card">
-    <h3>Sesión de hoy</h3>
-    <button class="session-btn" id="btn-sesion" onclick="marcarSesion()">Marcar sesión completada</button>
-    <button class="session-btn" onclick="registrarPausa()">+ Registrar pausa activa (2 min)</button>
-    <p class="hint" id="msg-pausa"></p>
+    <h3>Estado de la sesión de hoy</h3>
+    <div id="estado-sesion-hoy"></div>
   </div>
   <div class="card">
     <h3>Últimos registros</h3>
@@ -286,6 +294,10 @@
     <p class="hint">Registra al menos un dato al día para mantener la racha.</p>
   </div>
   <div class="card">
+    <h3>Calendario de sesiones</h3>
+    <div id="calendario-mes"></div>
+  </div>
+  <div class="card">
     <h3>Plan · semana tipo</h3>
     <div id="plan-semana"></div>
   </div>
@@ -304,6 +316,7 @@
   <div class="timer-titulo" id="timer-titulo">Descanso</div>
   <div class="timer-tiempo" id="timer-tiempo">0:00</div>
   <div class="timer-barra"><div id="timer-barra-fill" style="width:100%"></div></div>
+  <div class="timer-aviso">Mantén la pantalla encendida para que el aviso suene a tiempo. Si bloqueas el teléfono, el temporizador se actualizará al volver.</div>
   <div class="timer-acciones">
     <button onclick="cerrarTemporizador()">Cerrar</button>
   </div>
@@ -493,9 +506,6 @@ function diasEntre(f1,f2){const d1=new Date(f1),d2=new Date(f2);return Math.roun
 function getConfig(){return loadObj(K.config)||{plantilla:"full_body_3d",lugar:"casa_propia",nivel:1}}
 function setConfig(c){save(K.config,c)}
 
-function getTiempos(){return loadObj(K.tiempos)||{}}
-function setTiempo(key,seg){const t=getTiempos();t[key]=seg;save(K.tiempos,t)}
-
 // ========== RACHA ==========
 function calcularRacha(){
   const datos=load(K.hoy);if(!datos.length)return 0;
@@ -518,7 +528,7 @@ function guardarHoy(){
   let d=load(K.hoy);const i=d.findIndex(x=>x.fecha===e.fecha);
   if(i>=0)d[i]=e;else d.push(e);d.sort((a,b)=>a.fecha.localeCompare(b.fecha));save(K.hoy,d);
   document.getElementById('msg-hoy').textContent='✓ Guardado';setTimeout(()=>document.getElementById('msg-hoy').textContent='',2000);
-  renderHoy();renderProgreso();renderNivel();renderResumenMacrosHoy();
+  renderHoy();renderProgreso();renderNivel();renderResumenMacrosHoy();renderEstadoSesion();
 }
 
 function renderHoy(){
@@ -535,9 +545,60 @@ function registrarPausa(){
   setTimeout(()=>document.getElementById('msg-pausa').textContent='',3000);
 }
 
-function marcarSesion(){
-  const btn=document.getElementById('btn-sesion');
-  btn.classList.toggle('done');btn.textContent=btn.classList.contains('done')?'✓ Sesión completada':'Marcar sesión completada';
+// ========== ESTADO DE SESIÓN DIARIA ==========
+function getEstadoSesion(fecha){
+  const d=loadObj('me_sesion')||{};
+  return d[fecha]||{fuerza:false,movilidad:false,pelvico:false,completo:false};
+}
+function setEstadoSesion(fecha,estado){
+  const d=loadObj('me_sesion')||{};
+  estado.completo=estado.fuerza&&estado.movilidad&&estado.pelvico;
+  d[fecha]=estado;save('me_sesion',d);
+}
+function actualizarEstadoSesion(bloque,valor){
+  const hoy=hoyISO();
+  const est=getEstadoSesion(hoy);
+  est[bloque]=valor;
+  setEstadoSesion(hoy,est);
+  renderEstadoSesion();
+  renderCalendario();
+}
+function renderEstadoSesion(){
+  const hoy=hoyISO();
+  const est=getEstadoSesion(hoy);
+  const c=document.getElementById('estado-sesion-hoy');
+  if(!c)return;
+  const icono=v=>v?'✅':'⬜';
+  let html='<div class="stat"><span>Fuerza</span><span>'+icono(est.fuerza)+'</span></div>';
+  html+='<div class="stat"><span>Movilidad</span><span>'+icono(est.movilidad)+'</span></div>';
+  html+='<div class="stat"><span>Suelo pélvico</span><span>'+icono(est.pelvico)+'</span></div>';
+  if(est.completo){html+='<div class="notice" style="margin-top:8px">🎉 ¡Sesión completa! Los tres bloques están hechos.</div>'}
+  else{html+='<p class="hint" style="margin-top:8px">Completa los tres bloques para marcar el día como completo.</p>'}
+  c.innerHTML=html;
+}
+
+function renderCalendario(){
+  const c=document.getElementById('calendario-mes');
+  if(!c)return;
+  const ahora=new Date();
+  const año=ahora.getFullYear(),mes=ahora.getMonth();
+  const diasMes=new Date(año,mes+1,0).getDate();
+  const primerDia=new Date(año,mes,1).getDay();
+  const nombres=['D','L','M','X','J','V','S'];
+  let html='<div class="calendario">';
+  nombres.forEach(n=>html+='<div class="dia header">'+n+'</div>');
+  for(let i=0;i<primerDia;i++)html+='<div class="dia" style="background:none;border:none"></div>';
+  for(let d=1;d<=diasMes;d++){
+    const fecha=año+'-'+String(mes+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const est=getEstadoSesion(fecha);
+    let clase='vacio';
+    if(est.completo)clase='completo';
+    else if(est.fuerza||est.movilidad||est.pelvico)clase='parcial';
+    html+='<div class="dia '+clase+'">'+d+'</div>';
+  }
+  html+='</div>';
+  html+='<div class="legend" style="margin-top:10px"><span><i class="dot" style="background:#22c55e"></i>Completo</span><span><i class="dot" style="background:#f59e0b"></i>Parcial</span><span><i class="dot" style="background:#475569"></i>Vacío</span></div>';
+  c.innerHTML=html;
 }
 
 // ========== RESUMEN DE MACROS Y SUGERENCIAS ==========
@@ -680,31 +741,33 @@ function renderSugerencias(){
   return html;
 }
 
-// ========== TEMPORIZADOR ==========
+// ========== TEMPORIZADOR (con timestamps) ==========
 let timerInterval=null;
-let timerRestante=0;
+let timerHoraFin=0;
 let timerTotal=0;
 let timerCallback=null;
 
 function abrirTemporizador(titulo,segundos,callback){
   cerrarTemporizador();
-  timerTotal=segundos;timerRestante=segundos;timerCallback=callback;
+  timerTotal=segundos;
+  timerHoraFin=Date.now()+segundos*1000;
+  timerCallback=callback;
   const overlay=document.getElementById('timer-overlay');
   document.getElementById('timer-titulo').textContent=titulo;
   actualizarTimerUI();
   overlay.classList.add('show');
   timerInterval=setInterval(()=>{
-    timerRestante--;
-    actualizarTimerUI();
-    if(timerRestante<=0){finalizarTemporizador()}
+    if(Date.now()>=timerHoraFin){finalizarTemporizador()}
+    else{actualizarTimerUI()}
   },1000);
 }
 
 function actualizarTimerUI(){
-  const m=Math.floor(timerRestante/60);
-  const s=timerRestante%60;
+  const restante=Math.max(0,Math.ceil((timerHoraFin-Date.now())/1000));
+  const m=Math.floor(restante/60);
+  const s=restante%60;
   document.getElementById('timer-tiempo').textContent=m+':'+String(s).padStart(2,'0');
-  const pct=(timerRestante/timerTotal)*100;
+  const pct=(restante/timerTotal)*100;
   document.getElementById('timer-barra-fill').style.width=pct+'%';
 }
 
@@ -729,17 +792,30 @@ function cerrarTemporizador(){
   document.getElementById('timer-overlay').classList.remove('show');
 }
 
-// ========== REGISTRO DE SERIES ==========
+// ========== REGISTRO DE SERIES Y REPS ==========
 function getSerieKey(ejercicio){return hoyISO()+'|'+ejercicio}
-function getSeriesCompletadas(ejercicio){
+function getSeriesData(){
   const d=loadObj('me_series')||{};
+  return d;
+}
+function getSeriesCompletadas(ejercicio){
+  const d=getSeriesData();
   return d[getSerieKey(ejercicio)]||0;
 }
-function sumarSerie(ejercicio){
-  const d=loadObj('me_series')||{};
+function getRepsPorSerie(ejercicio){
+  const d=loadObj('me_reps')||{};
+  const arr=d[getSerieKey(ejercicio)]||[];
+  return arr;
+}
+function registrarSerie(ejercicio,reps){
+  const d=getSeriesData();
   const key=getSerieKey(ejercicio);
   d[key]=(d[key]||0)+1;
   save('me_series',d);
+  const dr=loadObj('me_reps')||{};
+  if(!dr[key])dr[key]=[];
+  dr[key].push(reps);
+  save('me_reps',dr);
 }
 function getCalentamientoCompletado(){
   const d=loadObj('me_calentamiento')||{};
@@ -758,7 +834,6 @@ function getPatronesHoy(){const cfg=getConfig();const plan=PLANTILLAS_PLAN[cfg.p
 
 function renderEntreno(){
   const lugar=getLugarActual();const perfil=PERFILES_LUGAR[lugar];const patrones=getPatronesHoy();
-  // Calentamiento
   const cl=document.getElementById('calentamiento-lista');
   cl.innerHTML=CALENTAMIENTO.map(e=>'<div class="item">• '+e.n+' · '+e.reps+'</div>').join('');
   document.getElementById('contador-calentamiento').innerHTML='Calentamientos completados hoy: <strong>'+getCalentamientoCompletado()+'</strong>';
@@ -770,6 +845,7 @@ function renderEntreno(){
       return '<div class="card"><h3 style="text-transform:capitalize">'+p+'</h3>'+
         '<select class="big-input" id="sel-'+p+'" onchange="actualizarInstruccion(\''+p+'\')">'+ops.map((o,i)=>'<option value="'+i+'">'+o.n+'</option>').join('')+'</select>'+
         '<div class="contador-series" id="cont-'+p+'"></div>'+
+        '<div id="reps-'+p+'"></div>'+
         '<button class="big-btn secondary" onclick="verInstruccion(\''+p+'\')">¿Cómo se hace?</button>'+
         '<div class="instruccion" id="inst-'+p+'"></div>'+
         '<button class="big-btn" style="margin-top:6px" onclick="iniciarDescanso(\''+p+'\')">Descanso <span id="desc-'+p+'"></span></button>'+
@@ -781,6 +857,7 @@ function renderEntreno(){
   document.getElementById('sel-lugar').value=lugar;
   renderListaMovilidad();
   renderListaPelvico();
+  renderEstadoSesion();
 }
 
 function actualizarContadorSeries(patron){
@@ -789,10 +866,30 @@ function actualizarContadorSeries(patron){
   const ops=(PERFILES_LUGAR[getLugarActual()].patrones[patron]||[]);
   const ej=ops.find(o=>o.n===nombre)||ops[0];
   const completadas=getSeriesCompletadas(nombre);
+  const reps=getRepsPorSerie(nombre);
   const cont=document.getElementById('cont-'+patron);
-  if(cont)cont.innerHTML='Series completadas: <strong>'+completadas+' / '+ej.series+'</strong> · '+ej.reps+' reps';
+  if(cont)cont.innerHTML='Series completadas: <strong>'+completadas+' / '+ej.series+'</strong> · '+ej.reps+' reps'+(reps.length?' · Reps registradas: '+reps.join(', '):'');
   const desc=document.getElementById('desc-'+patron);
   if(desc)desc.textContent='('+ej.descanso+'s)';
+  const repsDiv=document.getElementById('reps-'+patron);
+  if(repsDiv){
+    if(completadas<ej.series){
+      repsDiv.innerHTML='<div class="reps-input"><input type="number" id="reps-input-'+patron+'" placeholder="Reps de esta serie" min="1"><button onclick="guardarReps(\''+patron+'\')">Registrar serie</button></div>';
+    } else {
+      repsDiv.innerHTML='<div class="notice" style="margin-top:6px">✓ Ejercicio completado</div>';
+    }
+  }
+}
+
+function guardarReps(patron){
+  const sel=document.getElementById('sel-'+patron);if(!sel)return;
+  const nombre=sel.options[sel.selectedIndex].text;
+  const input=document.getElementById('reps-input-'+patron);
+  const reps=parseInt(input.value)||0;
+  if(reps<=0){alert('Anota las repeticiones');return}
+  registrarSerie(nombre,reps);
+  actualizarContadorSeries(patron);
+  actualizarEstadoSesion('fuerza',true);
 }
 
 function iniciarDescanso(patron){
@@ -801,8 +898,11 @@ function iniciarDescanso(patron){
   const ops=(PERFILES_LUGAR[getLugarActual()].patrones[patron]||[]);
   const ej=ops.find(o=>o.n===nombre)||ops[0];
   abrirTemporizador('Descanso · '+nombre,ej.descanso,()=>{
-    sumarSerie(nombre);
-    actualizarContadorSeries(patron);
+    const repsDiv=document.getElementById('reps-'+patron);
+    if(repsDiv){
+      const input=document.getElementById('reps-input-'+patron);
+      if(input)input.focus();
+    }
   });
 }
 
@@ -871,12 +971,14 @@ function marcarMovilidad(){
   let d=load(K.hoy);const hoy=hoyISO();let e=d.find(x=>x.fecha===hoy);
   if(!e){e={fecha:hoy,dolor:0,adormecimiento:'no',movilidad:false};d.push(e)}
   e.movilidad=true;save(K.hoy,d);
+  actualizarEstadoSesion('movilidad',true);
   document.getElementById('msg-mov').textContent='✓ Movilidad registrada';setTimeout(()=>document.getElementById('msg-mov').textContent='',2000);
 }
 function marcarPelvico(){
   let d=load(K.hoy);const hoy=hoyISO();let e=d.find(x=>x.fecha===hoy);
   if(!e){e={fecha:hoy,dolor:0,adormecimiento:'no',pelvico:false};d.push(e)}
   e.pelvico=true;save(K.hoy,d);
+  actualizarEstadoSesion('pelvico',true);
   document.getElementById('msg-mov2').textContent='✓ Suelo pélvico registrado';setTimeout(()=>document.getElementById('msg-mov2').textContent='',2000);
 }
 
@@ -1025,11 +1127,12 @@ function renderNivel(){
   const diasSem=['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
   document.getElementById('plan-semana').innerHTML=diasSem.map(d=>'<div class="stat"><span>'+d.charAt(0).toUpperCase()+d.slice(1)+'</span><span>'+plan.dias[d].nombre+'</span></div>').join('');
   document.getElementById('sel-plantilla').value=getConfig().plantilla;
+  renderCalendario();
 }
 
 // ========== EXPORTAR ==========
 function exportarJSON(){
-  const data={hoy:load(K.hoy),ent:load(K.ent),dieta:load(K.dieta),custom:load(K.custom),config:getConfig(),extra:load(K.extra),series:loadObj('me_series')||{},calentamiento:loadObj('me_calentamiento')||{}};
+  const data={hoy:load(K.hoy),ent:load(K.ent),dieta:load(K.dieta),custom:load(K.custom),config:getConfig(),extra:load(K.extra),series:loadObj('me_series')||{},reps:loadObj('me_reps')||{},calentamiento:loadObj('me_calentamiento')||{},sesion:loadObj('me_sesion')||{}};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mi-entrenador-'+hoyISO()+'.json';a.click();
 }
@@ -1041,7 +1144,7 @@ function exportarCSV(){
   a.href=URL.createObjectURL(blob);a.download='mi-entrenador-'+hoyISO()+'.csv';a.click();
 }
 function borrarTodo(){
-  if(confirm('¿Borrar TODOS los datos? No se puede deshacer.')){Object.values(K).forEach(k=>localStorage.removeItem(k));localStorage.removeItem('me_series');localStorage.removeItem('me_calentamiento');location.reload()}
+  if(confirm('¿Borrar TODOS los datos? No se puede deshacer.')){Object.values(K).forEach(k=>localStorage.removeItem(k));['me_series','me_reps','me_calentamiento','me_sesion'].forEach(k=>localStorage.removeItem(k));location.reload()}
 }
 
 // ========== NAVEGACIÓN ==========
@@ -1055,12 +1158,13 @@ function showTab(id,btn){
   if(id==='entreno')renderEntreno();
   if(id==='dieta')renderDieta();
   if(id==='hoy')renderResumenMacrosHoy();
+  renderEstadoSesion();
 }
 
 // ========== INICIALIZACIÓN ==========
 document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('racha-header').textContent='🔥 '+calcularRacha();
-  renderHoy();renderEntreno();renderDieta();renderProgreso();renderNivel();renderExtraSelect();calcularExtra();renderComidasHoy();evaluarNivel();renderResumenMacrosHoy();
+  renderHoy();renderEntreno();renderDieta();renderProgreso();renderNivel();renderExtraSelect();calcularExtra();renderComidasHoy();evaluarNivel();renderResumenMacrosHoy();renderEstadoSesion();renderCalendario();
   setDolor(2);setAdorm('no');
   const pausas=load(K.hoy).find(d=>d.fecha===hoyISO());
   if(!pausas||!pausas.pausas){document.getElementById('banner-inactividad').innerHTML='<div class="banner">¿Ya te moviste hoy? Registra una pausa activa en "Sesión de hoy".</div>'}
