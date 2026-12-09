@@ -86,6 +86,18 @@
   .sugerencia .opcion:last-child{border-bottom:none}
   .sugerencia .opcion strong{color:var(--text)}
   .sugerencia .advertencia{color:#f59e0b;font-size:11px;margin-top:2px}
+  .timer-overlay{position:fixed;bottom:80px;left:14px;right:14px;background:var(--card);border:2px solid var(--accent);border-radius:14px;padding:16px;z-index:100;display:none;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+  .timer-overlay.show{display:block}
+  .timer-overlay .timer-titulo{font-size:14px;color:var(--muted);margin-bottom:8px;text-align:center}
+  .timer-overlay .timer-tiempo{font-size:48px;font-weight:700;text-align:center;color:var(--accent);margin:8px 0}
+  .timer-overlay .timer-barra{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin-bottom:10px}
+  .timer-overlay .timer-barra div{height:100%;background:var(--accent);border-radius:4px;transition:width 1s linear}
+  .timer-overlay .timer-acciones{display:flex;gap:8px}
+  .timer-overlay .timer-acciones button{flex:1;padding:10px;border-radius:8px;border:none;font-size:14px;font-weight:600;background:var(--border);color:var(--text)}
+  .contador-series{font-size:13px;color:var(--muted);margin-top:6px}
+  .contador-series strong{color:var(--accent)}
+  .calentamiento-lista{background:var(--bg);border-radius:8px;padding:10px;margin-bottom:8px;border:1px solid var(--border)}
+  .calentamiento-lista .item{font-size:13px;padding:4px 0;color:var(--text)}
 </style>
 </head>
 <body>
@@ -150,6 +162,12 @@
       <option value="gimnasio">Gimnasio</option>
       <option value="viaje">Viaje / Cusco (bandas + PC)</option>
     </select>
+  </div>
+  <div class="card">
+    <h3>Calentamiento</h3>
+    <div class="calentamiento-lista" id="calentamiento-lista"></div>
+    <button class="big-btn secondary" onclick="iniciarTemporizadorCalentamiento()">Iniciar calentamiento (5 min)</button>
+    <p class="contador-series" id="contador-calentamiento"></p>
   </div>
   <div id="entreno-patrones"></div>
   <div class="card">
@@ -281,6 +299,16 @@
   </div>
 </div>
 
+<!-- OVERLAY TEMPORIZADOR -->
+<div id="timer-overlay" class="timer-overlay">
+  <div class="timer-titulo" id="timer-titulo">Descanso</div>
+  <div class="timer-tiempo" id="timer-tiempo">0:00</div>
+  <div class="timer-barra"><div id="timer-barra-fill" style="width:100%"></div></div>
+  <div class="timer-acciones">
+    <button onclick="cerrarTemporizador()">Cerrar</button>
+  </div>
+</div>
+
 <nav>
   <button id="nav-hoy" class="active" onclick="showTab('hoy',this)"><span class="icon">🏠</span>Hoy</button>
   <button id="nav-entreno" onclick="showTab('entreno',this)"><span class="icon">🏋️</span>Entreno</button>
@@ -331,25 +359,25 @@ const ALIMENTOS_BASE=[
 
 const PERFILES_LUGAR={
 casa_padres:{nombre:"Casa de tus padres",patrones:{
-empuje:[{n:"Press banca mancuernas"},{n:"Press hombro sentado mancuernas"},{n:"Press inclinado mancuernas"},{n:"Flexiones"},{n:"Fondos en banco"}],
-tiron:[{n:"Remo con mancuerna"},{n:"Face pull con banda"},{n:"Remo con barra"},{n:"Dominadas asistidas con banda"},{n:"Pull-over con mancuerna"}],
-pierna:[{n:"Sentadilla goblet"},{n:"Puente de glúteo"},{n:"Zancadas con mancuernas"},{n:"Peso muerto rumano con mancuernas"},{n:"Sentadilla búlgara con mancuernas"}],
-core:[{n:"Pallof press con banda"},{n:"Dead bug"},{n:"Plancha"},{n:"Plancha lateral"},{n:"Rueda abdominal"}]}},
+empuje:[{n:"Press banca mancuernas",series:3,reps:"8-12",descanso:90},{n:"Press hombro sentado mancuernas",series:3,reps:"8-12",descanso:90},{n:"Press inclinado mancuernas",series:3,reps:"8-12",descanso:90},{n:"Flexiones",series:3,reps:"8-12",descanso:90},{n:"Fondos en banco",series:3,reps:"8-12",descanso:90}],
+tiron:[{n:"Remo con mancuerna",series:3,reps:"8-12",descanso:90},{n:"Face pull con banda",series:3,reps:"12-15",descanso:60},{n:"Remo con barra",series:3,reps:"8-12",descanso:90},{n:"Dominadas asistidas con banda",series:3,reps:"6-10",descanso:90},{n:"Pull-over con mancuerna",series:3,reps:"10-12",descanso:90}],
+pierna:[{n:"Sentadilla goblet",series:3,reps:"8-12",descanso:90},{n:"Puente de glúteo",series:3,reps:"12-15",descanso:60},{n:"Zancadas con mancuernas",series:3,reps:"8-10 por pierna",descanso:90},{n:"Peso muerto rumano con mancuernas",series:3,reps:"8-12",descanso:90},{n:"Sentadilla búlgara con mancuernas",series:3,reps:"8-10 por pierna",descanso:90}],
+core:[{n:"Pallof press con banda",series:3,reps:"10 por lado",descanso:60},{n:"Dead bug",series:3,reps:"8 por lado",descanso:60},{n:"Plancha",series:3,reps:"30 seg",descanso:60},{n:"Plancha lateral",series:3,reps:"20 seg por lado",descanso:60},{n:"Rueda abdominal",series:3,reps:"8-12",descanso:60}]}},
 casa_propia:{nombre:"Tu casa (bandas)",patrones:{
-empuje:[{n:"Flexiones"},{n:"Press con banda"},{n:"Flexiones inclinadas"},{n:"Flexiones pies elevados"},{n:"Press banda unilateral"}],
-tiron:[{n:"Remo con banda"},{n:"Remo invertido en mesa"},{n:"Face pull con banda"},{n:"Remo banda unilateral"},{n:"Pull-apart con banda"}],
-pierna:[{n:"Sentadilla a cajón"},{n:"Puente de glúteo"},{n:"Sentadilla búlgara"},{n:"Peso muerto a 1 pierna con banda"},{n:"Zancadas con banda"}],
-core:[{n:"Dead bug"},{n:"Plancha"},{n:"Pallof press con banda"},{n:"Plancha lateral"},{n:"Bird dog"}]}},
+empuje:[{n:"Flexiones",series:3,reps:"8-12",descanso:90},{n:"Press con banda",series:3,reps:"10-12",descanso:90},{n:"Flexiones inclinadas (sin equipo)",series:3,reps:"10-15",descanso:90},{n:"Flexiones pies elevados",series:3,reps:"8-12",descanso:90},{n:"Fondos en silla (sin equipo)",series:3,reps:"8-12",descanso:90}],
+tiron:[{n:"Remo con banda",series:3,reps:"10-12",descanso:90},{n:"Remo invertido en mesa",series:3,reps:"6-10",descanso:90},{n:"Face pull con banda",series:3,reps:"12-15",descanso:60},{n:"Remo banda unilateral",series:3,reps:"10-12 por lado",descanso:90},{n:"Pull-apart con banda",series:3,reps:"12-15",descanso:60}],
+pierna:[{n:"Sentadilla a cajón",series:3,reps:"10-12",descanso:90},{n:"Puente de glúteo",series:3,reps:"12-15",descanso:60},{n:"Sentadilla búlgara",series:3,reps:"8-10 por pierna",descanso:90},{n:"Peso muerto a 1 pierna con banda",series:3,reps:"8-10 por pierna",descanso:90},{n:"Zancadas con banda",series:3,reps:"10 por pierna",descanso:90}],
+core:[{n:"Dead bug",series:3,reps:"8 por lado",descanso:60},{n:"Plancha",series:3,reps:"30 seg",descanso:60},{n:"Pallof press con banda",series:3,reps:"10 por lado",descanso:60},{n:"Plancha lateral",series:3,reps:"20 seg por lado",descanso:60},{n:"Bird dog",series:3,reps:"8 por lado",descanso:60}]}},
 gimnasio:{nombre:"Gimnasio",patrones:{
-empuje:[{n:"Press pecho máquina"},{n:"Press banca mancuernas"},{n:"Press inclinado mancuernas"},{n:"Press hombro máquina"},{n:"Fondos en paralelas"}],
-tiron:[{n:"Remo sentado máquina"},{n:"Jalón al pecho"},{n:"Remo con barra"},{n:"Face pull polea"},{n:"Dominadas asistidas"}],
-pierna:[{n:"Prensa de piernas"},{n:"Sentadilla goblet"},{n:"Peso muerto rumano"},{n:"Zancadas con mancuernas"},{n:"Curl femoral máquina"}],
-core:[{n:"Pallof press polea"},{n:"Plancha"},{n:"Rueda abdominal"},{n:"Plancha lateral"},{n:"Elevación de piernas colgado"}]}},
+empuje:[{n:"Press pecho máquina",series:3,reps:"8-12",descanso:90},{n:"Press banca mancuernas",series:3,reps:"8-12",descanso:90},{n:"Press inclinado mancuernas",series:3,reps:"8-12",descanso:90},{n:"Press hombro máquina",series:3,reps:"8-12",descanso:90},{n:"Fondos en paralelas",series:3,reps:"8-12",descanso:90}],
+tiron:[{n:"Remo sentado máquina",series:3,reps:"8-12",descanso:90},{n:"Jalón al pecho",series:3,reps:"8-12",descanso:90},{n:"Remo con barra",series:3,reps:"8-12",descanso:90},{n:"Face pull polea",series:3,reps:"12-15",descanso:60},{n:"Dominadas asistidas",series:3,reps:"6-10",descanso:90}],
+pierna:[{n:"Prensa de piernas",series:3,reps:"8-12",descanso:90},{n:"Sentadilla goblet",series:3,reps:"8-12",descanso:90},{n:"Peso muerto rumano",series:3,reps:"8-12",descanso:90},{n:"Zancadas con mancuernas",series:3,reps:"8-10 por pierna",descanso:90},{n:"Curl femoral máquina",series:3,reps:"10-12",descanso:60}],
+core:[{n:"Pallof press polea",series:3,reps:"10 por lado",descanso:60},{n:"Plancha",series:3,reps:"30 seg",descanso:60},{n:"Rueda abdominal",series:3,reps:"8-12",descanso:60},{n:"Plancha lateral",series:3,reps:"20 seg por lado",descanso:60},{n:"Elevación de piernas colgado",series:3,reps:"8-12",descanso:60}]}},
 viaje:{nombre:"Viaje / Cusco (bandas + PC)",patrones:{
-empuje:[{n:"Flexiones pies elevados"},{n:"Press con banda"},{n:"Flexiones"},{n:"Flexiones inclinadas"},{n:"Press banda unilateral"}],
-tiron:[{n:"Remo con banda"},{n:"Remo invertido en mesa"},{n:"Face pull con banda"},{n:"Remo banda unilateral"},{n:"Pull-apart con banda"}],
-pierna:[{n:"Sentadilla búlgara"},{n:"Peso muerto a 1 pierna con banda"},{n:"Sentadilla a cajón"},{n:"Puente de glúteo"},{n:"Zancadas con banda"}],
-core:[{n:"Dead bug"},{n:"Plancha"},{n:"Pallof press con banda"},{n:"Plancha lateral"},{n:"Bird dog"}]}}
+empuje:[{n:"Flexiones pies elevados",series:3,reps:"8-12",descanso:90},{n:"Press con banda",series:3,reps:"10-12",descanso:90},{n:"Flexiones",series:3,reps:"8-12",descanso:90},{n:"Flexiones inclinadas (sin equipo)",series:3,reps:"10-15",descanso:90},{n:"Press banda unilateral",series:3,reps:"10 por lado",descanso:90}],
+tiron:[{n:"Remo con banda",series:3,reps:"10-12",descanso:90},{n:"Remo invertido en mesa",series:3,reps:"6-10",descanso:90},{n:"Face pull con banda",series:3,reps:"12-15",descanso:60},{n:"Remo banda unilateral",series:3,reps:"10-12 por lado",descanso:90},{n:"Pull-apart con banda",series:3,reps:"12-15",descanso:60}],
+pierna:[{n:"Sentadilla búlgara",series:3,reps:"8-10 por pierna",descanso:90},{n:"Peso muerto a 1 pierna con banda",series:3,reps:"8-10 por pierna",descanso:90},{n:"Sentadilla a cajón",series:3,reps:"10-12",descanso:90},{n:"Puente de glúteo",series:3,reps:"12-15",descanso:60},{n:"Zancadas con banda",series:3,reps:"10 por pierna",descanso:90}],
+core:[{n:"Dead bug",series:3,reps:"8 por lado",descanso:60},{n:"Plancha",series:3,reps:"30 seg",descanso:60},{n:"Pallof press con banda",series:3,reps:"10 por lado",descanso:60},{n:"Plancha lateral",series:3,reps:"20 seg por lado",descanso:60},{n:"Bird dog",series:3,reps:"8 por lado",descanso:60}]}}
 };
 
 const INSTRUCCIONES={
@@ -370,7 +398,7 @@ const INSTRUCCIONES={
 "Dead bug":"Tumbado boca arriba, brazos y piernas arriba. Extiende brazo y pierna opuestos lentamente.<br><strong>Clave:</strong> lumbar pegada al suelo todo el tiempo.",
 "Flexiones":"Manos a la altura del pecho, cuerpo recto. Baja hasta casi tocar el suelo con el pecho.<br><strong>Clave:</strong> core activo, no dejes caer la cadera.",
 "Press con banda":"Banda bajo los pies o anclada. Empuja hacia arriba o al frente.<br><strong>Clave:</strong> controla la vuelta, no dejes que la banda te regrese de golpe.",
-"Flexiones inclinadas":"Flexiones con las manos en una silla o escalón. Más fáciles que las normales.<br><strong>Clave:</strong> mismo control que flexiones normales.",
+"Flexiones inclinadas (sin equipo)":"Flexiones con las manos en una silla o escalón. Más fáciles que las normales.<br><strong>Clave:</strong> mismo control que flexiones normales.",
 "Flexiones pies elevados":"Flexiones con los pies sobre una silla o escalón. Más difíciles.<br><strong>Clave:</strong> core activo, no dejes caer la cadera.",
 "Press banda unilateral":"Banda bajo un pie, empuja con un brazo hacia arriba.<br><strong>Clave:</strong> core activo, no rotes el tronco.",
 "Remo con banda":"Banda anclada al frente. Tira hacia el torso separando codos.<br><strong>Clave:</strong> aprieta escápulas, no encojas los hombros.",
@@ -388,6 +416,7 @@ const INSTRUCCIONES={
 "Press pecho máquina":"Sentado en máquina, empuja las asas al frente.<br><strong>Clave:</strong> ajusta el asiento para que las asas queden a la altura del pecho.",
 "Press hombro máquina":"Sentado en máquina, empuja las asas hacia arriba.<br><strong>Clave:</strong> no bloquees los codos del todo.",
 "Fondos en paralelas":"Apoyo en paralelas, baja el cuerpo flexionando codos.<br><strong>Clave:</strong> no bajes más allá de donde puedas controlar.",
+"Fondos en silla (sin equipo)":"Apoyo en el borde de una silla, baja el cuerpo flexionando codos.<br><strong>Clave:</strong> no bajes más allá de donde puedas controlar.",
 "Remo sentado máquina":"Sentado, tira de las asas hacia el torso.<br><strong>Clave:</strong> espalda recta, aprieta escápulas al final.",
 "Jalón al pecho":"Sentado, tira de la barra hacia el pecho.<br><strong>Clave:</strong> no eches el torso muy atrás; tira con los codos.",
 "Face pull polea":"De pie frente a polea alta, tira de la cuerda hacia la cara.<br><strong>Clave:</strong> codos altos, aprieta escápulas.",
@@ -398,6 +427,14 @@ const INSTRUCCIONES={
 "Pallof press polea":"De pie de lado a la polea, empuja las manos al frente resistiendo la rotación.<br><strong>Clave:</strong> core activo, no dejes que el torso gire.",
 "Elevación de piernas colgado":"Colgado de barra, eleva las piernas rectas o flexionadas.<br><strong>Clave:</strong> no te balancees, controla el movimiento."
 };
+
+const CALENTAMIENTO=[
+{n:"Círculos de brazos",reps:"10 por sentido"},
+{n:"Rotaciones de cadera",reps:"10 por lado"},
+{n:"Sentadillas al aire",reps:"10-15"},
+{n:"Zancadas alternas",reps:"8 por lado"},
+{n:"Movilidad de hombros con banda o sin ella",reps:"10 por lado"}
+];
 
 const MOVILIDAD_EJERCICIOS=[
 {n:"Gato-camello",reps:"8-10 repeticiones",detalle:"En cuadrupedia, alterna arquear y redondear la espalda lentamente. Moviliza la columna."},
@@ -446,7 +483,7 @@ const ACTIVIDADES_EXTRA=[
 ];
 
 // ========== ALMACENAMIENTO ==========
-const K={hoy:"me_hoy",ent:"me_ent",dieta:"me_dieta",custom:"me_custom",nivel:"me_nivel",histNivel:"me_hist_nivel",config:"me_config",extra:"me_extra"};
+const K={hoy:"me_hoy",ent:"me_ent",dieta:"me_dieta",custom:"me_custom",nivel:"me_nivel",histNivel:"me_hist_nivel",config:"me_config",extra:"me_extra",tiempos:"me_tiempos"};
 function load(k){try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}}
 function loadObj(k){try{return JSON.parse(localStorage.getItem(k))||null}catch{return null}}
 function save(k,v){localStorage.setItem(k,JSON.stringify(v))}
@@ -455,6 +492,9 @@ function diasEntre(f1,f2){const d1=new Date(f1),d2=new Date(f2);return Math.roun
 
 function getConfig(){return loadObj(K.config)||{plantilla:"full_body_3d",lugar:"casa_propia",nivel:1}}
 function setConfig(c){save(K.config,c)}
+
+function getTiempos(){return loadObj(K.tiempos)||{}}
+function setTiempo(key,seg){const t=getTiempos();t[key]=seg;save(K.tiempos,t)}
 
 // ========== RACHA ==========
 function calcularRacha(){
@@ -575,29 +615,15 @@ function getPorcionesSugeridas(alimento){
 
 function calcularImpacto(alimento,gramos){
   const f=gramos/100;
-  return{
-    k:alimento.k*f,
-    p:alimento.p*f,
-    c:alimento.c*f,
-    g:alimento.g*f,
-    gramos,
-    nombre:alimento.n
-  };
+  return{k:alimento.k*f,p:alimento.p*f,c:alimento.c*f,g:alimento.g*f,gramos,nombre:alimento.n};
 }
 
 function empeoraMacro(impacto,actuales){
-  const nuevoK=actuales.k+impacto.k;
-  const nuevoP=actuales.p+impacto.p;
-  const nuevoC=actuales.c+impacto.c;
-  const nuevoG=actuales.g+impacto.g;
-  const evK=evaluarMacro(nuevoK,OBJETIVOS.kcal);
-  const evP=evaluarMacro(nuevoP,OBJETIVOS.proteina);
-  const evC=evaluarMacro(nuevoC,OBJETIVOS.carbos);
-  const evG=evaluarMacro(nuevoG,OBJETIVOS.grasas);
-  if(evK.estado==='rojo'&&evaluarMacro(actuales.k,OBJETIVOS.kcal).estado!=='rojo')return true;
-  if(evP.estado==='rojo'&&evaluarMacro(actuales.p,OBJETIVOS.proteina).estado!=='rojo')return true;
-  if(evC.estado==='rojo'&&evaluarMacro(actuales.c,OBJETIVOS.carbos).estado!=='rojo')return true;
-  if(evG.estado==='rojo'&&evaluarMacro(actuales.g,OBJETIVOS.grasas).estado!=='rojo')return true;
+  const nuevoK=actuales.k+impacto.k,nuevoP=actuales.p+impacto.p,nuevoC=actuales.c+impacto.c,nuevoG=actuales.g+impacto.g;
+  if(evaluarMacro(nuevoK,OBJETIVOS.kcal).estado==='rojo'&&evaluarMacro(actuales.k,OBJETIVOS.kcal).estado!=='rojo')return true;
+  if(evaluarMacro(nuevoP,OBJETIVOS.proteina).estado==='rojo'&&evaluarMacro(actuales.p,OBJETIVOS.proteina).estado!=='rojo')return true;
+  if(evaluarMacro(nuevoC,OBJETIVOS.carbos).estado==='rojo'&&evaluarMacro(actuales.c,OBJETIVOS.carbos).estado!=='rojo')return true;
+  if(evaluarMacro(nuevoG,OBJETIVOS.grasas).estado==='rojo'&&evaluarMacro(actuales.g,OBJETIVOS.grasas).estado!=='rojo')return true;
   return false;
 }
 
@@ -639,15 +665,11 @@ function renderSugerencias(){
     candidatos.sort((a,b)=>Math.abs(a.cubre-brecha)-Math.abs(b.cubre-brecha));
     let sugerencias=candidatos.filter(c=>!empeoraMacro(c.impacto,t)).slice(0,3);
     let esConservadora=true;
-    if(!sugerencias.length){
-      sugerencias=candidatos.slice(0,3);
-      esConservadora=false;
-    }
+    if(!sugerencias.length){sugerencias=candidatos.slice(0,3);esConservadora=false}
     if(!sugerencias.length)return;
     html+='<div class="opcion"><strong>'+m.nombre.charAt(0).toUpperCase()+m.nombre.slice(1)+':</strong> te faltan '+brecha.toFixed(0)+'g<br>';
     sugerencias.forEach(s=>{
-      const imp=s.impacto;
-      const cubre=s.cubre;
+      const imp=s.impacto,cubre=s.cubre;
       html+='• '+imp.gramos+'g de '+imp.nombre+' → +'+cubre.toFixed(1)+'g '+m.nombre+' (+'+imp.k.toFixed(0)+' kcal, +'+imp.p.toFixed(1)+'P, +'+imp.c.toFixed(1)+'C, +'+imp.g.toFixed(1)+'G)';
       if(!esConservadora)html+='<div class="advertencia">⚠ Esta opción excede algún macro. Ajusta el resto del día.</div>';
       html+='<br>';
@@ -658,6 +680,77 @@ function renderSugerencias(){
   return html;
 }
 
+// ========== TEMPORIZADOR ==========
+let timerInterval=null;
+let timerRestante=0;
+let timerTotal=0;
+let timerCallback=null;
+
+function abrirTemporizador(titulo,segundos,callback){
+  cerrarTemporizador();
+  timerTotal=segundos;timerRestante=segundos;timerCallback=callback;
+  const overlay=document.getElementById('timer-overlay');
+  document.getElementById('timer-titulo').textContent=titulo;
+  actualizarTimerUI();
+  overlay.classList.add('show');
+  timerInterval=setInterval(()=>{
+    timerRestante--;
+    actualizarTimerUI();
+    if(timerRestante<=0){finalizarTemporizador()}
+  },1000);
+}
+
+function actualizarTimerUI(){
+  const m=Math.floor(timerRestante/60);
+  const s=timerRestante%60;
+  document.getElementById('timer-tiempo').textContent=m+':'+String(s).padStart(2,'0');
+  const pct=(timerRestante/timerTotal)*100;
+  document.getElementById('timer-barra-fill').style.width=pct+'%';
+}
+
+function finalizarTemporizador(){
+  clearInterval(timerInterval);timerInterval=null;
+  document.getElementById('timer-tiempo').textContent='¡Listo!';
+  document.getElementById('timer-barra-fill').style.width='0%';
+  if(navigator.vibrate)navigator.vibrate([200,100,200]);
+  try{
+    const ctx=new(window.AudioContext||window.webkitAudioContext)();
+    const osc=ctx.createOscillator();const gain=ctx.createGain();
+    osc.connect(gain);gain.connect(ctx.destination);
+    osc.frequency.value=880;gain.gain.value=0.3;
+    osc.start();osc.stop(ctx.currentTime+0.3);
+  }catch(e){}
+  if(timerCallback)timerCallback();
+  setTimeout(()=>{cerrarTemporizador()},1500);
+}
+
+function cerrarTemporizador(){
+  clearInterval(timerInterval);timerInterval=null;
+  document.getElementById('timer-overlay').classList.remove('show');
+}
+
+// ========== REGISTRO DE SERIES ==========
+function getSerieKey(ejercicio){return hoyISO()+'|'+ejercicio}
+function getSeriesCompletadas(ejercicio){
+  const d=loadObj('me_series')||{};
+  return d[getSerieKey(ejercicio)]||0;
+}
+function sumarSerie(ejercicio){
+  const d=loadObj('me_series')||{};
+  const key=getSerieKey(ejercicio);
+  d[key]=(d[key]||0)+1;
+  save('me_series',d);
+}
+function getCalentamientoCompletado(){
+  const d=loadObj('me_calentamiento')||{};
+  return d[hoyISO()]||0;
+}
+function sumarCalentamiento(){
+  const d=loadObj('me_calentamiento')||{};
+  d[hoyISO()]=(d[hoyISO()]||0)+1;
+  save('me_calentamiento',d);
+}
+
 // ========== ENTRENO ==========
 function getLugarActual(){return getConfig().lugar}
 function getDiaHoy(){const dias=['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];return dias[new Date().getDay()]}
@@ -665,6 +758,10 @@ function getPatronesHoy(){const cfg=getConfig();const plan=PLANTILLAS_PLAN[cfg.p
 
 function renderEntreno(){
   const lugar=getLugarActual();const perfil=PERFILES_LUGAR[lugar];const patrones=getPatronesHoy();
+  // Calentamiento
+  const cl=document.getElementById('calentamiento-lista');
+  cl.innerHTML=CALENTAMIENTO.map(e=>'<div class="item">• '+e.n+' · '+e.reps+'</div>').join('');
+  document.getElementById('contador-calentamiento').innerHTML='Calentamientos completados hoy: <strong>'+getCalentamientoCompletado()+'</strong>';
   const c=document.getElementById('entreno-patrones');
   if(!patrones.length){c.innerHTML='<div class="card"><p style="color:var(--muted);font-size:13px">Hoy no es día de fuerza. Consulta el plan en "Más".</p></div>';}
   else{
@@ -672,16 +769,48 @@ function renderEntreno(){
       const ops=perfil.patrones[p]||[];
       return '<div class="card"><h3 style="text-transform:capitalize">'+p+'</h3>'+
         '<select class="big-input" id="sel-'+p+'" onchange="actualizarInstruccion(\''+p+'\')">'+ops.map((o,i)=>'<option value="'+i+'">'+o.n+'</option>').join('')+'</select>'+
+        '<div class="contador-series" id="cont-'+p+'"></div>'+
         '<button class="big-btn secondary" onclick="verInstruccion(\''+p+'\')">¿Cómo se hace?</button>'+
         '<div class="instruccion" id="inst-'+p+'"></div>'+
+        '<button class="big-btn" style="margin-top:6px" onclick="iniciarDescanso(\''+p+'\')">Descanso <span id="desc-'+p+'"></span></button>'+
         '<button class="big-btn secondary" style="margin-top:6px" onclick="verVariantes(\''+p+'\')">Ver variantes</button>'+
         '<div id="var-'+p+'" style="display:none"></div></div>';
     }).join('');
-    patrones.forEach(p=>actualizarInstruccion(p));
+    patrones.forEach(p=>{actualizarInstruccion(p);actualizarContadorSeries(p)});
   }
   document.getElementById('sel-lugar').value=lugar;
   renderListaMovilidad();
   renderListaPelvico();
+}
+
+function actualizarContadorSeries(patron){
+  const sel=document.getElementById('sel-'+patron);if(!sel)return;
+  const nombre=sel.options[sel.selectedIndex].text;
+  const ops=(PERFILES_LUGAR[getLugarActual()].patrones[patron]||[]);
+  const ej=ops.find(o=>o.n===nombre)||ops[0];
+  const completadas=getSeriesCompletadas(nombre);
+  const cont=document.getElementById('cont-'+patron);
+  if(cont)cont.innerHTML='Series completadas: <strong>'+completadas+' / '+ej.series+'</strong> · '+ej.reps+' reps';
+  const desc=document.getElementById('desc-'+patron);
+  if(desc)desc.textContent='('+ej.descanso+'s)';
+}
+
+function iniciarDescanso(patron){
+  const sel=document.getElementById('sel-'+patron);if(!sel)return;
+  const nombre=sel.options[sel.selectedIndex].text;
+  const ops=(PERFILES_LUGAR[getLugarActual()].patrones[patron]||[]);
+  const ej=ops.find(o=>o.n===nombre)||ops[0];
+  abrirTemporizador('Descanso · '+nombre,ej.descanso,()=>{
+    sumarSerie(nombre);
+    actualizarContadorSeries(patron);
+  });
+}
+
+function iniciarTemporizadorCalentamiento(){
+  abrirTemporizador('Calentamiento',300,()=>{
+    sumarCalentamiento();
+    document.getElementById('contador-calentamiento').innerHTML='Calentamientos completados hoy: <strong>'+getCalentamientoCompletado()+'</strong>';
+  });
 }
 
 function actualizarInstruccion(patron){
@@ -706,7 +835,7 @@ function seleccionarVariante(patron,idx){
   if(sel&&v){let ex=false;for(let o of sel.options){if(o.text===v.n){ex=true;sel.value=o.value;break}}
     if(!ex){const opt=document.createElement('option');opt.text=v.n;opt.value=sel.options.length;sel.add(opt);sel.value=sel.options.length-1}}
   document.getElementById('var-'+patron).style.display='none';
-  actualizarInstruccion(patron);
+  actualizarInstruccion(patron);actualizarContadorSeries(patron);
 }
 
 function cambiarLugar(){const cfg=getConfig();cfg.lugar=document.getElementById('sel-lugar').value;setConfig(cfg);renderEntreno()}
@@ -722,7 +851,7 @@ function calcularExtra(){
   const min=parseFloat(document.getElementById('extra-min').value)||0;
   const int=document.getElementById('extra-int').value;
   let met=act.met;if(int==='Baja')met*=0.8;if(int==='Alta')met*=1.2;
-  const peso=72;const kcal=met*peso*(min/60);
+  const kcal=met*72*(min/60);
   document.getElementById('extra-resultado').textContent='→ ~'+Math.round(kcal)+' kcal estimadas';
   return{act,min,kcal:Math.round(kcal)};
 }
@@ -757,8 +886,7 @@ function getAlimentos(){return ALIMENTOS_BASE.concat(load(K.custom))}
 function renderDieta(){
   const cats=['Proteína','Carbohidrato','Verdura','Fruta','Grasa'];
   document.getElementById('dieta-cat').innerHTML=cats.map(c=>'<button class="'+(c===catActual?'active':'')+'" onclick="filtrarCat(\''+c+'\')">'+c+'</button>').join('');
-  filtrarDieta();
-  renderListaCustom();
+  filtrarDieta();renderListaCustom();
 }
 function filtrarCat(cat){if(cat)catActual=cat;document.querySelectorAll('#dieta-cat button').forEach(b=>b.classList.toggle('active',b.textContent===catActual));filtrarDieta()}
 function filtrarDieta(){
@@ -778,8 +906,7 @@ function agregarComida(){
   if(!a){alert('Selecciona un alimento');return}
   const g=parseFloat(document.getElementById('dieta-cantidad').value)||100;const f=g/100;
   let d=load(K.dieta);d.push({fecha:hoyISO(),nombre:n,g,k:a.k*f,p:a.p*f,c:a.c*f,gr:a.g*f});save(K.dieta,d);
-  document.getElementById('msg-dieta').textContent='✓ Añadido';setTimeout(()=>document.getElementById('msg-dieta').textContent='',2000);
-  renderComidasHoy();renderResumenMacrosHoy();
+  document.getElementById('msg-dieta').textContent='✓ Añadido';setTimeout(()=>document.getElementById('msg-dieta').textContent='',2000);renderComidasHoy();renderResumenMacrosHoy();
 }
 function renderComidasHoy(){
   const d=load(K.dieta).filter(x=>x.fecha===hoyISO());const c=document.getElementById('comidas-hoy');
@@ -902,7 +1029,7 @@ function renderNivel(){
 
 // ========== EXPORTAR ==========
 function exportarJSON(){
-  const data={hoy:load(K.hoy),ent:load(K.ent),dieta:load(K.dieta),custom:load(K.custom),config:getConfig(),extra:load(K.extra)};
+  const data={hoy:load(K.hoy),ent:load(K.ent),dieta:load(K.dieta),custom:load(K.custom),config:getConfig(),extra:load(K.extra),series:loadObj('me_series')||{},calentamiento:loadObj('me_calentamiento')||{}};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mi-entrenador-'+hoyISO()+'.json';a.click();
 }
@@ -914,7 +1041,7 @@ function exportarCSV(){
   a.href=URL.createObjectURL(blob);a.download='mi-entrenador-'+hoyISO()+'.csv';a.click();
 }
 function borrarTodo(){
-  if(confirm('¿Borrar TODOS los datos? No se puede deshacer.')){Object.values(K).forEach(k=>localStorage.removeItem(k));location.reload()}
+  if(confirm('¿Borrar TODOS los datos? No se puede deshacer.')){Object.values(K).forEach(k=>localStorage.removeItem(k));localStorage.removeItem('me_series');localStorage.removeItem('me_calentamiento');location.reload()}
 }
 
 // ========== NAVEGACIÓN ==========
