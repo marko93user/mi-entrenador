@@ -546,11 +546,20 @@ function renderResumenMacros(){
 
 function renderResumenMacrosHoy(){
   const c=document.getElementById('resumen-macros-hoy');
+  const sd=document.getElementById('sugerencias-dieta');
+  const sh=document.getElementById('sugerencias-hoy');
   const t=getTotalesHoy();
-  if(t.k===0){c.innerHTML='<p style="color:var(--muted);font-size:13px">Aún no has registrado comidas hoy.</p>';document.getElementById('sugerencias-hoy').innerHTML='';return}
-  c.innerHTML=renderResumenMacros();
-  document.getElementById('sugerencias-hoy').innerHTML=renderSugerencias();
-  document.getElementById('sugerencias-dieta').innerHTML=renderSugerencias();
+  if(t.k===0){
+    if(c)c.innerHTML='<p style="color:var(--muted);font-size:13px">Aún no has registrado comidas hoy.</p>';
+    if(sd)sd.innerHTML='';
+    if(sh)sh.innerHTML='';
+    return;
+  }
+  const html=renderResumenMacros();
+  if(c)c.innerHTML=html;
+  const sug=renderSugerencias();
+  if(sd)sd.innerHTML=sug;
+  if(sh)sh.innerHTML=sug;
 }
 
 // ========== SUGERENCIAS DE ALIMENTOS ==========
