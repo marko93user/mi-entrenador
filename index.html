@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Mi Entrenador</title>
 <style>
-  :root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#22c55e;--danger:#ef4444;--border:#334155;--heat-high:#ef4444;--heat-mid:#f59e0b;--heat-low:#475569}
+  :root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#22c55e;--danger:#ef4444;--border:#334155;--heat-high:#ef4444;--heat-mid:#f59e0b;--heat-low:#475569;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding-bottom:72px}
   header{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:10}
@@ -79,6 +79,11 @@
   .ejercicio-item{background:var(--bg);border-radius:8px;padding:10px;margin-bottom:8px;border:1px solid var(--border)}
   .ejercicio-item .nombre{font-weight:700;font-size:14px;margin-bottom:4px}
   .ejercicio-item .detalle{font-size:12px;color:var(--muted);line-height:1.4}
+  .macro-bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin:4px 0 8px}
+  .macro-bar div{height:100%;border-radius:4px;transition:width .3s}
+  .macro-label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px}
+  .macro-msg{font-size:11px;margin-bottom:10px;line-height:1.4}
+  .resumen-macros{background:var(--bg);border-radius:10px;padding:12px;border:1px solid var(--border);margin-top:10px}
 </style>
 </head>
 <body>
@@ -116,6 +121,10 @@
       <label>Notas</label><input class="big-input" type="text" id="notas" placeholder="¿Cómo te sentiste?">
     </div>
     <p class="hint" id="msg-hoy"></p>
+  </div>
+  <div class="card">
+    <h3>Resumen de macros de hoy</h3>
+    <div id="resumen-macros-hoy"></div>
   </div>
   <div class="card">
     <h3>Sesión de hoy</h3>
@@ -210,6 +219,7 @@
   <div class="card">
     <h3>Comidas de hoy</h3>
     <div id="comidas-hoy"></div>
+    <div id="resumen-macros-dieta"></div>
   </div>
 </div>
 
@@ -278,6 +288,8 @@
 
 <script>
 // ========== DATOS ==========
+const OBJETIVOS={kcal:{min:1850,max:1950},proteina:{min:130,max:145},carbos:{min:200,max:230},grasas:{min:50,max:60}};
+
 const ALIMENTOS_BASE=[
 {n:"Pechuga de pollo cruda",cat:"Proteína",k:120,p:22,c:0,g:3},
 {n:"Muslo de pollo crudo",cat:"Proteína",k:160,p:18,c:0,g:9},
@@ -463,7 +475,7 @@ function guardarHoy(){
   let d=load(K.hoy);const i=d.findIndex(x=>x.fecha===e.fecha);
   if(i>=0)d[i]=e;else d.push(e);d.sort((a,b)=>a.fecha.localeCompare(b.fecha));save(K.hoy,d);
   document.getElementById('msg-hoy').textContent='✓ Guardado';setTimeout(()=>document.getElementById('msg-hoy').textContent='',2000);
-  renderHoy();renderProgreso();renderNivel();
+  renderHoy();renderProgreso();renderNivel();renderResumenMacrosHoy();
 }
 
 function renderHoy(){
@@ -483,6 +495,52 @@ function registrarPausa(){
 function marcarSesion(){
   const btn=document.getElementById('btn-sesion');
   btn.classList.toggle('done');btn.textContent=btn.classList.contains('done')?'✓ Sesión completada':'Marcar sesión completada';
+}
+
+// ========== RESUMEN DE MACROS ==========
+function getTotalesHoy(){
+  const d=load(K.dieta).filter(x=>x.fecha===hoyISO());
+  let t={k:0,p:0,c:0,g:0};
+  d.forEach(x=>{t.k+=x.k;t.p+=x.p;t.c+=x.c;t.g+=x.gr});
+  return t;
+}
+
+function evaluarMacro(valor,obj){
+  if(valor>=obj.min&&valor<=obj.max)return{estado:'ok',color:'#22c55e',pct:100};
+  if(valor<obj.min){const pct=Math.round((valor/obj.min)*100);const estado=valor>=obj.min*0.8?'warn':'bad';return{estado,color:estado==='warn'?'#f59e0b':'#ef4444',pct}}
+  const pct=Math.round((obj.max/valor)*100);const estado=valor<=obj.max*1.15?'warn':'bad';return{estado,color:estado==='warn'?'#f59e0b':'#ef4444',pct}
+}
+
+function mensajeMacro(nombre,valor,obj,unidad){
+  if(valor<obj.min)return'Te faltan '+(obj.min-valor).toFixed(0)+' '+unidad+' de '+nombre+'.';
+  if(valor>obj.max)return'Te pasaste '+(valor-obj.max).toFixed(0)+' '+unidad+' de '+nombre+'.';
+  return'';
+}
+
+function renderBarraMacro(nombre,valor,obj,unidad){
+  const ev=evaluarMacro(valor,obj);
+  const msg=mensajeMacro(nombre,valor,obj,unidad);
+  return'<div class="macro-label"><span>'+nombre+'</span><span style="color:'+ev.color+'">'+valor.toFixed(0)+' / '+obj.min+'-'+obj.max+' '+unidad+'</span></div>'+
+    '<div class="macro-bar"><div style="width:'+Math.min(ev.pct,100)+'%;background:'+ev.color+'"></div></div>'+
+    (msg?'<div class="macro-msg" style="color:'+ev.color+'">'+msg+'</div>':'');
+}
+
+function renderResumenMacros(){
+  const t=getTotalesHoy();
+  const html='<div class="resumen-macros">'+
+    renderBarraMacro('Calorías',t.k,OBJETIVOS.kcal,'kcal')+
+    renderBarraMacro('Proteína',t.p,OBJETIVOS.proteina,'g')+
+    renderBarraMacro('Carbohidratos',t.c,OBJETIVOS.carbos,'g')+
+    renderBarraMacro('Grasas',t.g,OBJETIVOS.grasas,'g')+
+    '</div>';
+  return html;
+}
+
+function renderResumenMacrosHoy(){
+  const c=document.getElementById('resumen-macros-hoy');
+  const t=getTotalesHoy();
+  if(t.k===0){c.innerHTML='<p style="color:var(--muted);font-size:13px">Aún no has registrado comidas hoy.</p>';return}
+  c.innerHTML=renderResumenMacros();
 }
 
 // ========== ENTRENO ==========
@@ -539,7 +597,7 @@ function seleccionarVariante(patron,idx){
 }
 
 function cambiarLugar(){const cfg=getConfig();cfg.lugar=document.getElementById('sel-lugar').value;setConfig(cfg);renderEntreno()}
-function cambiarPlantilla(){const cfg=getConfig();cfg.plantilla=document.getElementById('sel-plantilla').value;setConfig(cfg);renderEntreno();renderPlan()}
+function cambiarPlantilla(){const cfg=getConfig();cfg.plantilla=document.getElementById('sel-plantilla').value;setConfig(cfg);renderEntreno();renderNivel()}
 
 function renderExtraSelect(){
   const sel=document.getElementById('extra-tipo');
@@ -622,14 +680,15 @@ function agregarComida(){
   if(!a){alert('Selecciona un alimento');return}
   const g=parseFloat(document.getElementById('dieta-cantidad').value)||100;const f=g/100;
   let d=load(K.dieta);d.push({fecha:hoyISO(),nombre:n,g,k:a.k*f,p:a.p*f,c:a.c*f,gr:a.g*f});save(K.dieta,d);
-  document.getElementById('msg-dieta').textContent='✓ Añadido';setTimeout(()=>document.getElementById('msg-dieta').textContent='',2000);renderComidasHoy();
+  document.getElementById('msg-dieta').textContent='✓ Añadido';setTimeout(()=>document.getElementById('msg-dieta').textContent='',2000);renderComidasHoy();renderResumenMacrosHoy();
 }
 function renderComidasHoy(){
   const d=load(K.dieta).filter(x=>x.fecha===hoyISO());const c=document.getElementById('comidas-hoy');
-  if(!d.length){c.innerHTML='<p style="color:var(--muted);font-size:13px">Sin comidas hoy.</p>';return}
+  if(!d.length){c.innerHTML='<p style="color:var(--muted);font-size:13px">Sin comidas hoy.</p>';document.getElementById('resumen-macros-dieta').innerHTML='';return}
   let t={k:0,p:0,c:0,g:0};
   c.innerHTML=d.map(x=>{t.k+=x.k;t.p+=x.p;t.c+=x.c;t.g+=x.gr;return '<div class="stat"><span>'+x.nombre+' ('+x.g+'g)</span><span>'+x.k.toFixed(0)+' kcal</span></div>'}).join('');
   c.innerHTML+='<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px"><div class="stat"><span><strong>Total</strong></span><span><strong>'+t.k.toFixed(0)+' kcal</strong></span></div><div class="stat"><span>Proteína</span><span>'+t.p.toFixed(0)+'g</span></div><div class="stat"><span>Carbohidratos</span><span>'+t.c.toFixed(0)+'g</span></div><div class="stat"><span>Grasas</span><span>'+t.g.toFixed(0)+'g</span></div></div>';
+  document.getElementById('resumen-macros-dieta').innerHTML=renderResumenMacros();
 }
 
 function agregarAlimentoCustom(){
@@ -772,12 +831,13 @@ function showTab(id,btn){
   if(id==='mas')renderNivel();
   if(id==='entreno')renderEntreno();
   if(id==='dieta')renderDieta();
+  if(id==='hoy')renderResumenMacrosHoy();
 }
 
 // ========== INICIALIZACIÓN ==========
 document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('racha-header').textContent='🔥 '+calcularRacha();
-  renderHoy();renderEntreno();renderDieta();renderProgreso();renderNivel();renderExtraSelect();calcularExtra();renderComidasHoy();evaluarNivel();
+  renderHoy();renderEntreno();renderDieta();renderProgreso();renderNivel();renderExtraSelect();calcularExtra();renderComidasHoy();evaluarNivel();renderResumenMacrosHoy();
   setDolor(2);setAdorm('no');
   const pausas=load(K.hoy).find(d=>d.fecha===hoyISO());
   if(!pausas||!pausas.pausas){document.getElementById('banner-inactividad').innerHTML='<div class="banner">¿Ya te moviste hoy? Registra una pausa activa en "Sesión de hoy".</div>'}
