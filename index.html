@@ -103,11 +103,15 @@
   .reps-input input{flex:1;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:16px}
   .reps-input button{padding:10px 16px;border-radius:8px;border:none;background:var(--accent);color:#0f172a;font-weight:700;font-size:14px}
   .calendario{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
-  .calendario .dia{aspect-ratio:1;border-radius:6px;background:var(--bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)}
+  .calendario .dia{aspect-ratio:1;border-radius:6px;background:var(--bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);position:relative}
   .calendario .dia.completo{background:var(--accent);color:#0f172a;font-weight:700;border-color:var(--accent)}
   .calendario .dia.parcial{background:var(--heat-mid);color:#0f172a;font-weight:700;border-color:var(--heat-mid)}
   .calendario .dia.vacio{background:var(--bg)}
   .calendario .dia.header{background:none;border:none;font-weight:700;color:var(--muted);font-size:10px}
+  .calendario .dia .extra-dot{position:absolute;bottom:2px;right:2px;width:5px;height:5px;border-radius:50%;background:#38bdf8}
+  .estado-icono{font-size:18px;margin-right:6px}
+  .barra-pasos{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin:4px 0 8px}
+  .barra-pasos div{height:100%;background:var(--accent);border-radius:4px;transition:width .3s}
 </style>
 </head>
 <body>
@@ -140,7 +144,7 @@
     <div class="more-fields">
       <label>Cintura (cm)</label><input class="big-input" type="number" id="cintura" placeholder="90">
       <label>Sueño (h)</label><input class="big-input" type="number" id="sueno" step="0.5" placeholder="7">
-      <label>Pasos del día</label><input class="big-input" type="number" id="pasos" placeholder="4000">
+      <label>Pasos del día</label><input class="big-input" type="number" id="pasos" placeholder="4000" oninput="actualizarPasos()">
       <label>Notas</label><input class="big-input" type="text" id="notas" placeholder="¿Cómo te sentiste?">
     </div>
     <p class="hint" id="msg-hoy"></p>
@@ -153,6 +157,10 @@
   <div class="card">
     <h3>Estado de la sesión de hoy</h3>
     <div id="estado-sesion-hoy"></div>
+  </div>
+  <div class="card">
+    <h3>Pasos de hoy</h3>
+    <div id="pasos-hoy"></div>
   </div>
   <div class="card">
     <h3>Últimos registros</h3>
@@ -298,16 +306,19 @@
     <div id="calendario-mes"></div>
   </div>
   <div class="card">
-    <h3>Plan · semana tipo</h3>
-    <div id="plan-semana"></div>
-  </div>
-  <div class="card">
-    <h3>Configuración del plan</h3>
+    <h3>Configuración</h3>
     <label>Plantilla</label>
     <select class="big-input" id="sel-plantilla" onchange="cambiarPlantilla()">
       <option value="full_body_3d">Full Body 3 días (L/M/V)</option>
       <option value="torso_pierna_4d">Torso/Pierna 4 días</option>
     </select>
+    <label>Umbral de pasos diarios</label>
+    <input class="big-input" type="number" id="umbral-pasos" value="5000" onchange="cambiarUmbralPasos()">
+    <p class="hint">Pasos mínimos para considerar el día "activo" en el calendario.</p>
+  </div>
+  <div class="card">
+    <h3>Plan · semana tipo</h3>
+    <div id="plan-semana"></div>
   </div>
 </div>
 
@@ -372,25 +383,25 @@ const ALIMENTOS_BASE=[
 
 const PERFILES_LUGAR={
 casa_padres:{nombre:"Casa de tus padres",patrones:{
-empuje:[{n:"Press banca mancuernas",series:3,reps:"8-12",descanso:90},{n:"Press hombro sentado mancuernas",series:3,reps:"8-12",descanso:90},{n:"Press inclinado mancuernas",series:3,reps:"8-12",descanso:90},{n:"Flexiones",series:3,reps:"8-12",descanso:90},{n:"Fondos en banco",series:3,reps:"8-12",descanso:90}],
-tiron:[{n:"Remo con mancuerna",series:3,reps:"8-12",descanso:90},{n:"Face pull con banda",series:3,reps:"12-15",descanso:60},{n:"Remo con barra",series:3,reps:"8-12",descanso:90},{n:"Dominadas asistidas con banda",series:3,reps:"6-10",descanso:90},{n:"Pull-over con mancuerna",series:3,reps:"10-12",descanso:90},{n:"Superman Lat Pulldown",series:3,reps:"10-12",descanso:60}],
-pierna:[{n:"Sentadilla goblet",series:3,reps:"8-12",descanso:90},{n:"Puente de glúteo",series:3,reps:"12-15",descanso:60},{n:"Zancadas con mancuernas",series:3,reps:"8-10 por pierna",descanso:90},{n:"Peso muerto rumano con mancuernas",series:3,reps:"8-12",descanso:90},{n:"Sentadilla búlgara con mancuernas",series:3,reps:"8-10 por pierna",descanso:90}],
-core:[{n:"Pallof press con banda",series:3,reps:"10 por lado",descanso:60},{n:"Dead bug",series:3,reps:"8 por lado",descanso:60},{n:"Plancha",series:3,reps:"30 seg",descanso:60},{n:"Plancha lateral",series:3,reps:"20 seg por lado",descanso:60},{n:"Rueda abdominal",series:3,reps:"8-12",descanso:60}]}},
+empuje:[{n:"Press banca mancuernas",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Press hombro sentado mancuernas",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Press inclinado mancuernas",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Flexiones",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Fondos en banco",series:3,reps:"8-12",descanso:90,tipo:"reps"}],
+tiron:[{n:"Remo con mancuerna",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Face pull con banda",series:3,reps:"12-15",descanso:60,tipo:"reps"},{n:"Remo con barra",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Dominadas asistidas con banda",series:3,reps:"6-10",descanso:90,tipo:"reps"},{n:"Pull-over con mancuerna",series:3,reps:"10-12",descanso:90,tipo:"reps"},{n:"Superman Lat Pulldown",series:3,reps:"10-12",descanso:60,tipo:"reps"}],
+pierna:[{n:"Sentadilla goblet",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Puente de glúteo",series:3,reps:"12-15",descanso:60,tipo:"reps"},{n:"Zancadas con mancuernas",series:3,reps:"8-10 por pierna",descanso:90,tipo:"reps"},{n:"Peso muerto rumano con mancuernas",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Sentadilla búlgara con mancuernas",series:3,reps:"8-10 por pierna",descanso:90,tipo:"reps"}],
+core:[{n:"Pallof press con banda",series:3,reps:"10 por lado",descanso:60,tipo:"reps"},{n:"Dead bug",series:3,reps:"8 por lado",descanso:60,tipo:"reps"},{n:"Plancha",series:3,reps:"60 seg",descanso:60,tipo:"tiempo"},{n:"Plancha lateral",series:3,reps:"30 seg por lado",descanso:60,tipo:"tiempo"},{n:"Rueda abdominal",series:3,reps:"8-12",descanso:60,tipo:"reps"}]}},
 casa_propia:{nombre:"Tu casa (bandas)",patrones:{
-empuje:[{n:"Flexiones",series:3,reps:"8-12",descanso:90},{n:"Press con banda",series:3,reps:"10-12",descanso:90},{n:"Flexiones inclinadas (sin equipo)",series:3,reps:"10-15",descanso:90},{n:"Flexiones pies elevados",series:3,reps:"8-12",descanso:90},{n:"Fondos en silla (sin equipo)",series:3,reps:"8-12",descanso:90}],
-tiron:[{n:"Remo con banda",series:3,reps:"10-12",descanso:90},{n:"Remo invertido en mesa",series:3,reps:"6-10",descanso:90},{n:"Face pull con banda",series:3,reps:"12-15",descanso:60},{n:"Remo banda unilateral",series:3,reps:"10-12 por lado",descanso:90},{n:"Pull-apart con banda",series:3,reps:"12-15",descanso:60},{n:"Superman Lat Pulldown",series:3,reps:"10-12",descanso:60}],
-pierna:[{n:"Sentadilla a cajón",series:3,reps:"10-12",descanso:90},{n:"Puente de glúteo",series:3,reps:"12-15",descanso:60},{n:"Sentadilla búlgara",series:3,reps:"8-10 por pierna",descanso:90},{n:"Peso muerto a 1 pierna con banda",series:3,reps:"8-10 por pierna",descanso:90},{n:"Zancadas con banda",series:3,reps:"10 por pierna",descanso:90}],
-core:[{n:"Dead bug",series:3,reps:"8 por lado",descanso:60},{n:"Plancha",series:3,reps:"30 seg",descanso:60},{n:"Pallof press con banda",series:3,reps:"10 por lado",descanso:60},{n:"Plancha lateral",series:3,reps:"20 seg por lado",descanso:60},{n:"Bird dog",series:3,reps:"8 por lado",descanso:60}]}},
+empuje:[{n:"Flexiones",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Press con banda",series:3,reps:"10-12",descanso:90,tipo:"reps"},{n:"Flexiones inclinadas (sin equipo)",series:3,reps:"10-15",descanso:90,tipo:"reps"},{n:"Flexiones pies elevados",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Fondos en silla (sin equipo)",series:3,reps:"8-12",descanso:90,tipo:"reps"}],
+tiron:[{n:"Remo con banda",series:3,reps:"10-12",descanso:90,tipo:"reps"},{n:"Remo invertido en mesa",series:3,reps:"6-10",descanso:90,tipo:"reps"},{n:"Face pull con banda",series:3,reps:"12-15",descanso:60,tipo:"reps"},{n:"Remo banda unilateral",series:3,reps:"10-12 por lado",descanso:90,tipo:"reps"},{n:"Pull-apart con banda",series:3,reps:"12-15",descanso:60,tipo:"reps"},{n:"Superman Lat Pulldown",series:3,reps:"10-12",descanso:60,tipo:"reps"}],
+pierna:[{n:"Sentadilla a cajón",series:3,reps:"10-12",descanso:90,tipo:"reps"},{n:"Puente de glúteo",series:3,reps:"12-15",descanso:60,tipo:"reps"},{n:"Sentadilla búlgara",series:3,reps:"8-10 por pierna",descanso:90,tipo:"reps"},{n:"Peso muerto a 1 pierna con banda",series:3,reps:"8-10 por pierna",descanso:90,tipo:"reps"},{n:"Zancadas con banda",series:3,reps:"10 por pierna",descanso:90,tipo:"reps"}],
+core:[{n:"Dead bug",series:3,reps:"8 por lado",descanso:60,tipo:"reps"},{n:"Plancha",series:3,reps:"60 seg",descanso:60,tipo:"tiempo"},{n:"Pallof press con banda",series:3,reps:"10 por lado",descanso:60,tipo:"reps"},{n:"Plancha lateral",series:3,reps:"30 seg por lado",descanso:60,tipo:"tiempo"},{n:"Bird dog",series:3,reps:"8 por lado",descanso:60,tipo:"reps"}]}},
 gimnasio:{nombre:"Gimnasio",patrones:{
-empuje:[{n:"Press pecho máquina",series:3,reps:"8-12",descanso:90},{n:"Press banca mancuernas",series:3,reps:"8-12",descanso:90},{n:"Press inclinado mancuernas",series:3,reps:"8-12",descanso:90},{n:"Press hombro máquina",series:3,reps:"8-12",descanso:90},{n:"Fondos en paralelas",series:3,reps:"8-12",descanso:90}],
-tiron:[{n:"Remo sentado máquina",series:3,reps:"8-12",descanso:90},{n:"Jalón al pecho",series:3,reps:"8-12",descanso:90},{n:"Remo con barra",series:3,reps:"8-12",descanso:90},{n:"Face pull polea",series:3,reps:"12-15",descanso:60},{n:"Dominadas asistidas",series:3,reps:"6-10",descanso:90},{n:"Superman Lat Pulldown",series:3,reps:"10-12",descanso:60}],
-pierna:[{n:"Prensa de piernas",series:3,reps:"8-12",descanso:90},{n:"Sentadilla goblet",series:3,reps:"8-12",descanso:90},{n:"Peso muerto rumano",series:3,reps:"8-12",descanso:90},{n:"Zancadas con mancuernas",series:3,reps:"8-10 por pierna",descanso:90},{n:"Curl femoral máquina",series:3,reps:"10-12",descanso:60}],
-core:[{n:"Pallof press polea",series:3,reps:"10 por lado",descanso:60},{n:"Plancha",series:3,reps:"30 seg",descanso:60},{n:"Rueda abdominal",series:3,reps:"8-12",descanso:60},{n:"Plancha lateral",series:3,reps:"20 seg por lado",descanso:60},{n:"Elevación de piernas colgado",series:3,reps:"8-12",descanso:60}]}},
+empuje:[{n:"Press pecho máquina",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Press banca mancuernas",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Press inclinado mancuernas",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Press hombro máquina",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Fondos en paralelas",series:3,reps:"8-12",descanso:90,tipo:"reps"}],
+tiron:[{n:"Remo sentado máquina",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Jalón al pecho",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Remo con barra",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Face pull polea",series:3,reps:"12-15",descanso:60,tipo:"reps"},{n:"Dominadas asistidas",series:3,reps:"6-10",descanso:90,tipo:"reps"},{n:"Superman Lat Pulldown",series:3,reps:"10-12",descanso:60,tipo:"reps"}],
+pierna:[{n:"Prensa de piernas",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Sentadilla goblet",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Peso muerto rumano",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Zancadas con mancuernas",series:3,reps:"8-10 por pierna",descanso:90,tipo:"reps"},{n:"Curl femoral máquina",series:3,reps:"10-12",descanso:60,tipo:"reps"}],
+core:[{n:"Pallof press polea",series:3,reps:"10 por lado",descanso:60,tipo:"reps"},{n:"Plancha",series:3,reps:"60 seg",descanso:60,tipo:"tiempo"},{n:"Rueda abdominal",series:3,reps:"8-12",descanso:60,tipo:"reps"},{n:"Plancha lateral",series:3,reps:"30 seg por lado",descanso:60,tipo:"tiempo"},{n:"Elevación de piernas colgado",series:3,reps:"8-12",descanso:60,tipo:"reps"}]}},
 viaje:{nombre:"Viaje / Cusco (bandas + PC)",patrones:{
-empuje:[{n:"Flexiones pies elevados",series:3,reps:"8-12",descanso:90},{n:"Press con banda",series:3,reps:"10-12",descanso:90},{n:"Flexiones",series:3,reps:"8-12",descanso:90},{n:"Flexiones inclinadas (sin equipo)",series:3,reps:"10-15",descanso:90},{n:"Press banda unilateral",series:3,reps:"10 por lado",descanso:90}],
-tiron:[{n:"Remo con banda",series:3,reps:"10-12",descanso:90},{n:"Remo invertido en mesa",series:3,reps:"6-10",descanso:90},{n:"Face pull con banda",series:3,reps:"12-15",descanso:60},{n:"Remo banda unilateral",series:3,reps:"10-12 por lado",descanso:90},{n:"Pull-apart con banda",series:3,reps:"12-15",descanso:60},{n:"Superman Lat Pulldown",series:3,reps:"10-12",descanso:60}],
-pierna:[{n:"Sentadilla búlgara",series:3,reps:"8-10 por pierna",descanso:90},{n:"Peso muerto a 1 pierna con banda",series:3,reps:"8-10 por pierna",descanso:90},{n:"Sentadilla a cajón",series:3,reps:"10-12",descanso:90},{n:"Puente de glúteo",series:3,reps:"12-15",descanso:60},{n:"Zancadas con banda",series:3,reps:"10 por pierna",descanso:90}],
-core:[{n:"Dead bug",series:3,reps:"8 por lado",descanso:60},{n:"Plancha",series:3,reps:"30 seg",descanso:60},{n:"Pallof press con banda",series:3,reps:"10 por lado",descanso:60},{n:"Plancha lateral",series:3,reps:"20 seg por lado",descanso:60},{n:"Bird dog",series:3,reps:"8 por lado",descanso:60}]}}
+empuje:[{n:"Flexiones pies elevados",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Press con banda",series:3,reps:"10-12",descanso:90,tipo:"reps"},{n:"Flexiones",series:3,reps:"8-12",descanso:90,tipo:"reps"},{n:"Flexiones inclinadas (sin equipo)",series:3,reps:"10-15",descanso:90,tipo:"reps"},{n:"Press banda unilateral",series:3,reps:"10 por lado",descanso:90,tipo:"reps"}],
+tiron:[{n:"Remo con banda",series:3,reps:"10-12",descanso:90,tipo:"reps"},{n:"Remo invertido en mesa",series:3,reps:"6-10",descanso:90,tipo:"reps"},{n:"Face pull con banda",series:3,reps:"12-15",descanso:60,tipo:"reps"},{n:"Remo banda unilateral",series:3,reps:"10-12 por lado",descanso:90,tipo:"reps"},{n:"Pull-apart con banda",series:3,reps:"12-15",descanso:60,tipo:"reps"},{n:"Superman Lat Pulldown",series:3,reps:"10-12",descanso:60,tipo:"reps"}],
+pierna:[{n:"Sentadilla búlgara",series:3,reps:"8-10 por pierna",descanso:90,tipo:"reps"},{n:"Peso muerto a 1 pierna con banda",series:3,reps:"8-10 por pierna",descanso:90,tipo:"reps"},{n:"Sentadilla a cajón",series:3,reps:"10-12",descanso:90,tipo:"reps"},{n:"Puente de glúteo",series:3,reps:"12-15",descanso:60,tipo:"reps"},{n:"Zancadas con banda",series:3,reps:"10 por pierna",descanso:90,tipo:"reps"}],
+core:[{n:"Dead bug",series:3,reps:"8 por lado",descanso:60,tipo:"reps"},{n:"Plancha",series:3,reps:"60 seg",descanso:60,tipo:"tiempo"},{n:"Pallof press con banda",series:3,reps:"10 por lado",descanso:60,tipo:"reps"},{n:"Plancha lateral",series:3,reps:"30 seg por lado",descanso:60,tipo:"tiempo"},{n:"Bird dog",series:3,reps:"8 por lado",descanso:60,tipo:"reps"}]}}
 };
 
 const INSTRUCCIONES={
@@ -497,7 +508,7 @@ const ACTIVIDADES_EXTRA=[
 ];
 
 // ========== ALMACENAMIENTO ==========
-const K={hoy:"me_hoy",ent:"me_ent",dieta:"me_dieta",custom:"me_custom",nivel:"me_nivel",histNivel:"me_hist_nivel",config:"me_config",extra:"me_extra",tiempos:"me_tiempos",ejerciciosCustom:"me_ejercicios_custom"};
+const K={hoy:"me_hoy",ent:"me_ent",dieta:"me_dieta",custom:"me_custom",nivel:"me_nivel",histNivel:"me_hist_nivel",config:"me_config",extra:"me_extra",tiempos:"me_tiempos",ejerciciosCustom:"me_ejercicios_custom",umbralPasos:"me_umbral_pasos"};
 function load(k){try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}}
 function loadObj(k){try{return JSON.parse(localStorage.getItem(k))||null}catch{return null}}
 function save(k,v){localStorage.setItem(k,JSON.stringify(v))}
@@ -506,6 +517,8 @@ function diasEntre(f1,f2){const d1=new Date(f1),d2=new Date(f2);return Math.roun
 
 function getConfig(){return loadObj(K.config)||{plantilla:"full_body_3d",lugar:"casa_propia",nivel:1}}
 function setConfig(c){save(K.config,c)}
+function getUmbralPasos(){return parseInt(localStorage.getItem(K.umbralPasos))||5000}
+function setUmbralPasos(v){localStorage.setItem(K.umbralPasos,v)}
 
 // ========== RACHA ==========
 function calcularRacha(){
@@ -529,7 +542,7 @@ function guardarHoy(){
   let d=load(K.hoy);const i=d.findIndex(x=>x.fecha===e.fecha);
   if(i>=0)d[i]=e;else d.push(e);d.sort((a,b)=>a.fecha.localeCompare(b.fecha));save(K.hoy,d);
   document.getElementById('msg-hoy').textContent='✓ Guardado';setTimeout(()=>document.getElementById('msg-hoy').textContent='',2000);
-  renderHoy();renderProgreso();renderNivel();renderResumenMacrosHoy();renderEstadoSesion();
+  renderHoy();renderProgreso();renderNivel();renderResumenMacrosHoy();renderEstadoSesion();renderPasosHoy();
 }
 
 function renderHoy(){
@@ -546,14 +559,32 @@ function registrarPausa(){
   setTimeout(()=>document.getElementById('msg-pausa').textContent='',3000);
 }
 
+function actualizarPasos(){
+  const val=parseInt(document.getElementById('pasos').value)||0;
+  renderPasosHoy();
+}
+
+function renderPasosHoy(){
+  const hoyData=load(K.hoy).find(x=>x.fecha===hoyISO());
+  const pasos=hoyData?hoyData.pasos||0:0;
+  const umbral=getUmbralPasos();
+  const pct=Math.min((pasos/umbral)*100,100);
+  const c=document.getElementById('pasos-hoy');
+  if(!c)return;
+  const color=pasos>=umbral?'#22c55e':'#f59e0b';
+  c.innerHTML='<div class="stat"><span>Pasos de hoy</span><span style="color:'+color+'">'+pasos+' / '+umbral+'</span></div>'+
+    '<div class="barra-pasos"><div style="width:'+pct+'%;background:'+color+'"></div></div>'+
+    (pasos>=umbral?'<div class="notice" style="margin-top:8px">✓ Objetivo de pasos cumplido</div>':'<p class="hint">Te faltan '+(umbral-pasos)+' pasos para el objetivo.</p>');
+}
+
 // ========== ESTADO DE SESIÓN DIARIA ==========
 function getEstadoSesion(fecha){
   const d=loadObj('me_sesion')||{};
-  return d[fecha]||{fuerza:false,movilidad:false,pelvico:false,completo:false};
+  return d[fecha]||{fuerza:false,movilidad:false,pelvico:false,pasos:false,extra:false,completo:false};
 }
 function setEstadoSesion(fecha,estado){
   const d=loadObj('me_sesion')||{};
-  estado.completo=estado.fuerza&&estado.movilidad&&estado.pelvico;
+  estado.completo=estado.fuerza&&estado.movilidad&&estado.pelvico&&estado.pasos;
   d[fecha]=estado;save('me_sesion',d);
 }
 function actualizarEstadoSesion(bloque,valor){
@@ -564,6 +595,27 @@ function actualizarEstadoSesion(bloque,valor){
   renderEstadoSesion();
   renderCalendario();
 }
+
+function verificarSesionFuerzaCompleta(){
+  const patrones=getPatronesHoy();
+  if(!patrones.length)return false;
+  const lugar=getLugarActual();
+  for(const patron of patrones){
+    const ops=getPatronesConCustom(lugar,patron);
+    const sel=document.getElementById('sel-'+patron);
+    let ejercicio;
+    if(sel){
+      const nombre=sel.options[sel.selectedIndex].text;
+      ejercicio=ops.find(o=>o.n===nombre)||ops[0];
+    } else {
+      ejercicio=ops[0];
+    }
+    const completadas=getSeriesCompletadas(ejercicio.n);
+    if(completadas<ejercicio.series)return false;
+  }
+  return true;
+}
+
 function renderEstadoSesion(){
   const hoy=hoyISO();
   const est=getEstadoSesion(hoy);
@@ -573,8 +625,10 @@ function renderEstadoSesion(){
   let html='<div class="stat"><span>Fuerza</span><span>'+icono(est.fuerza)+'</span></div>';
   html+='<div class="stat"><span>Movilidad</span><span>'+icono(est.movilidad)+'</span></div>';
   html+='<div class="stat"><span>Suelo pélvico</span><span>'+icono(est.pelvico)+'</span></div>';
-  if(est.completo){html+='<div class="notice" style="margin-top:8px">🎉 ¡Sesión completa! Los tres bloques están hechos.</div>'}
-  else{html+='<p class="hint" style="margin-top:8px">Completa los tres bloques para marcar el día como completo.</p>'}
+  html+='<div class="stat"><span>Pasos</span><span>'+icono(est.pasos)+'</span></div>';
+  if(est.extra)html+='<div class="stat"><span>Actividad extra</span><span>✅</span></div>';
+  if(est.completo){html+='<div class="notice" style="margin-top:8px">🎉 ¡Sesión completa! Los bloques base están hechos.</div>'}
+  else{html+='<p class="hint" style="margin-top:8px">Completa fuerza + movilidad + suelo pélvico + pasos para el día completo.</p>'}
   c.innerHTML=html;
 }
 
@@ -594,11 +648,13 @@ function renderCalendario(){
     const est=getEstadoSesion(fecha);
     let clase='vacio';
     if(est.completo)clase='completo';
-    else if(est.fuerza||est.movilidad||est.pelvico)clase='parcial';
-    html+='<div class="dia '+clase+'">'+d+'</div>';
+    else if(est.fuerza||est.movilidad||est.pelvico||est.pasos)clase='parcial';
+    let dot='';
+    if(est.extra)dot='<span class="extra-dot"></span>';
+    html+='<div class="dia '+clase+'">'+d+dot+'</div>';
   }
   html+='</div>';
-  html+='<div class="legend" style="margin-top:10px"><span><i class="dot" style="background:#22c55e"></i>Completo</span><span><i class="dot" style="background:#f59e0b"></i>Parcial</span><span><i class="dot" style="background:#475569"></i>Vacío</span></div>';
+  html+='<div class="legend" style="margin-top:10px"><span><i class="dot" style="background:#22c55e"></i>Completo</span><span><i class="dot" style="background:#f59e0b"></i>Parcial</span><span><i class="dot" style="background:#38bdf8"></i>Extra</span></div>';
   c.innerHTML=html;
 }
 
@@ -810,10 +866,10 @@ function sumarCalentamiento(){const d=loadObj('me_calentamiento')||{};d[hoyISO()
 
 // ========== EJERCICIOS PERSONALIZADOS ==========
 function getEjerciciosCustom(){return loadObj(K.ejerciciosCustom)||{}}
-function guardarEjercicioCustom(patron,nombre,series,reps,descanso){
+function guardarEjercicioCustom(patron,nombre,series,reps,descanso,tipo){
   const d=getEjerciciosCustom();
   if(!d[patron])d[patron]=[];
-  d[patron].push({n:nombre,series:series||3,reps:reps||"8-12",descanso:descanso||90});
+  d[patron].push({n:nombre,series:series||3,reps:reps||"8-12",descanso:descanso||90,tipo:tipo||"reps"});
   save(K.ejerciciosCustom,d);
 }
 function borrarEjercicioCustom(patron,idx){
@@ -856,7 +912,7 @@ function renderEntreno(){
     patrones.forEach(p=>{actualizarInstruccion(p);actualizarContadorSeries(p)});
   }
   document.getElementById('sel-lugar').value=lugar;
-  renderListaMovilidad();renderListaPelvico();renderEstadoSesion();
+  renderListaMovilidad();renderListaPelvico();renderEstadoSesion();renderPasosHoy();
 }
 
 function mostrarFormCustom(patron){
@@ -865,9 +921,10 @@ function mostrarFormCustom(patron){
   d.style.display='block';
   d.innerHTML='<div style="background:var(--bg);border-radius:8px;padding:10px;margin-top:6px;border:1px solid var(--border)">'+
     '<label>Nombre del ejercicio</label><input class="big-input" type="text" id="custom-ej-nombre-'+patron+'" placeholder="Ej. Superman Lat Pulldown">'+
+    '<label>Tipo</label><select class="big-input" id="custom-ej-tipo-'+patron+'"><option value="reps">Por repeticiones</option><option value="tiempo">Por tiempo (segundos)</option></select>'+
     '<div class="row">'+
     '<div><label>Series</label><input class="big-input" type="number" id="custom-ej-series-'+patron+'" value="3"></div>'+
-    '<div><label>Reps</label><input class="big-input" type="text" id="custom-ej-reps-'+patron+'" value="8-12"></div>'+
+    '<div><label>Reps/tiempo</label><input class="big-input" type="text" id="custom-ej-reps-'+patron+'" value="8-12"></div>'+
     '<div><label>Descanso (s)</label><input class="big-input" type="number" id="custom-ej-descanso-'+patron+'" value="90"></div>'+
     '</div>'+
     '<button class="big-btn" onclick="agregarEjercicioCustom(\''+patron+'\')">GUARDAR EJERCICIO</button>'+
@@ -886,11 +943,12 @@ function renderListaCustomEj(patron){
 
 function agregarEjercicioCustom(patron){
   const nombre=document.getElementById('custom-ej-nombre-'+patron).value.trim();
+  const tipo=document.getElementById('custom-ej-tipo-'+patron).value;
   const series=parseInt(document.getElementById('custom-ej-series-'+patron).value)||3;
   const reps=document.getElementById('custom-ej-reps-'+patron).value||"8-12";
   const descanso=parseInt(document.getElementById('custom-ej-descanso-'+patron).value)||90;
   if(!nombre){alert('Pon un nombre');return}
-  guardarEjercicioCustom(patron,nombre,series,reps,descanso);
+  guardarEjercicioCustom(patron,nombre,series,reps,descanso,tipo);
   renderEntreno();
 }
 
@@ -902,13 +960,17 @@ function actualizarContadorSeries(patron){
   const completadas=getSeriesCompletadas(nombre);
   const reps=getRepsPorSerie(nombre);
   const cont=document.getElementById('cont-'+patron);
-  if(cont)cont.innerHTML='Series completadas: <strong>'+completadas+' / '+ej.series+'</strong> · '+ej.reps+' reps'+(reps.length?' · Reps: '+reps.join(', '):'');
+  if(cont)cont.innerHTML='Series completadas: <strong>'+completadas+' / '+ej.series+'</strong> · '+ej.reps+(reps.length?' · Registrado: '+reps.join(', '):'');
   const desc=document.getElementById('desc-'+patron);
   if(desc)desc.textContent='('+ej.descanso+'s)';
   const repsDiv=document.getElementById('reps-'+patron);
   if(repsDiv){
     if(completadas<ej.series){
-      repsDiv.innerHTML='<div class="reps-input"><input type="number" id="reps-input-'+patron+'" placeholder="Reps de esta serie" min="1"><button onclick="guardarReps(\''+patron+'\')">Registrar serie</button></div>';
+      if(ej.tipo==='tiempo'){
+        repsDiv.innerHTML='<div class="reps-input"><input type="number" id="reps-input-'+patron+'" placeholder="Segundos aguantados" min="1" value="'+(parseInt(ej.reps)||60)+'"><button onclick="guardarReps(\''+patron+'\')">Registrar serie</button></div>';
+      } else {
+        repsDiv.innerHTML='<div class="reps-input"><input type="number" id="reps-input-'+patron+'" placeholder="Reps de esta serie" min="1"><button onclick="guardarReps(\''+patron+'\')">Registrar serie</button></div>';
+      }
     } else {
       repsDiv.innerHTML='<div class="notice" style="margin-top:6px">✓ Ejercicio completado</div>';
     }
@@ -920,10 +982,10 @@ function guardarReps(patron){
   const nombre=sel.options[sel.selectedIndex].text;
   const input=document.getElementById('reps-input-'+patron);
   const reps=parseInt(input.value)||0;
-  if(reps<=0){alert('Anota las repeticiones');return}
+  if(reps<=0){alert('Anota las repeticiones o segundos');return}
   registrarSerie(nombre,reps);
   actualizarContadorSeries(patron);
-  actualizarEstadoSesion('fuerza',true);
+  if(verificarSesionFuerzaCompleta()){actualizarEstadoSesion('fuerza',true)}
 }
 
 function iniciarDescanso(patron){
@@ -954,7 +1016,6 @@ function actualizarInstruccion(patron){
 function verInstruccion(patron){const div=document.getElementById('inst-'+patron);if(div)div.classList.toggle('show')}
 
 function verVariantes(patron){
-  const lugar=getLugarActual();
   const todas=[];
   Object.values(PERFILES_LUGAR).forEach(p=>{if(p.patrones[patron])todas.push(...p.patrones[patron])});
   const custom=getEjerciciosCustom()[patron]||[];
@@ -978,6 +1039,7 @@ function seleccionarVariante(patron,idx){
 
 function cambiarLugar(){const cfg=getConfig();cfg.lugar=document.getElementById('sel-lugar').value;setConfig(cfg);renderEntreno()}
 function cambiarPlantilla(){const cfg=getConfig();cfg.plantilla=document.getElementById('sel-plantilla').value;setConfig(cfg);renderEntreno();renderNivel()}
+function cambiarUmbralPasos(){const v=parseInt(document.getElementById('umbral-pasos').value)||5000;setUmbralPasos(v);renderPasosHoy();renderEstadoSesion()}
 
 function renderExtraSelect(){
   const sel=document.getElementById('extra-tipo');
@@ -998,6 +1060,7 @@ function guardarExtra(){
   const{act,min,kcal}=calcularExtra();if(min<=0){alert('Duración inválida');return}
   let d=load(K.extra);d.push({fecha:hoyISO(),actividad:act.n,minutos:min,kcal});save(K.extra,d);
   document.getElementById('msg-extra').textContent='✓ Extra registrado';setTimeout(()=>document.getElementById('msg-extra').textContent='',2000);
+  actualizarEstadoSesion('extra',true);
 }
 
 function toggleMovilidad(){const d=document.getElementById('lista-movilidad');d.style.display=d.style.display==='none'?'block':'none'}
@@ -1165,6 +1228,7 @@ function renderNivel(){
   const diasSem=['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
   document.getElementById('plan-semana').innerHTML=diasSem.map(d=>'<div class="stat"><span>'+d.charAt(0).toUpperCase()+d.slice(1)+'</span><span>'+plan.dias[d].nombre+'</span></div>').join('');
   document.getElementById('sel-plantilla').value=getConfig().plantilla;
+  document.getElementById('umbral-pasos').value=getUmbralPasos();
   renderCalendario();
 }
 
@@ -1196,13 +1260,13 @@ function showTab(id,btn){
   if(id==='entreno')renderEntreno();
   if(id==='dieta')renderDieta();
   if(id==='hoy')renderResumenMacrosHoy();
-  renderEstadoSesion();
+  renderEstadoSesion();renderPasosHoy();
 }
 
 // ========== INICIALIZACIÓN ==========
 document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('racha-header').textContent='🔥 '+calcularRacha();
-  renderHoy();renderEntreno();renderDieta();renderProgreso();renderNivel();renderExtraSelect();calcularExtra();renderComidasHoy();evaluarNivel();renderResumenMacrosHoy();renderEstadoSesion();renderCalendario();
+  renderHoy();renderEntreno();renderDieta();renderProgreso();renderNivel();renderExtraSelect();calcularExtra();renderComidasHoy();evaluarNivel();renderResumenMacrosHoy();renderEstadoSesion();renderCalendario();renderPasosHoy();
   setDolor(2);setAdorm('no');
   const pausas=load(K.hoy).find(d=>d.fecha===hoyISO());
   if(!pausas||!pausas.pausas){document.getElementById('banner-inactividad').innerHTML='<div class="banner">¿Ya te moviste hoy? Registra una pausa activa en "Sesión de hoy".</div>'}
