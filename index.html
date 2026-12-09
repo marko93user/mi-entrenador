@@ -66,11 +66,16 @@
   nav button .icon{font-size:20px;line-height:1}
   nav button.active{color:var(--accent)}
   .banner{background:rgba(245,158,11,.15);border:1px solid var(--heat-mid);border-radius:10px;padding:10px 12px;font-size:12px;color:#fcd34d;margin-bottom:12px}
-  .notice{background:rgba(34,197,94,.12);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;font-size:12px;color:#86efac;margin-bottom:12px}
+  .notice{background:rgba(34,197,94,.12);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;font-size:12px;color:#86efac;margin-bottom:10px}
   .ok{color:#86efac}.bad{color:#fca5a5}
   .series-row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
   .series-row input{margin-bottom:0;padding:8px;font-size:14px}
   .series-row span{font-size:12px;color:var(--muted);min-width:20px}
+  .instruccion{background:rgba(56,189,248,.1);border:1px solid #38bdf8;border-radius:8px;padding:10px;font-size:13px;line-height:1.5;margin-top:8px;display:none}
+  .instruccion.show{display:block}
+  .instruccion strong{color:#38bdf8}
+  .instruccion ul{margin:6px 0;padding-left:18px}
+  .instruccion li{margin-bottom:3px}
 </style>
 </head>
 <body>
@@ -172,6 +177,25 @@
     <p class="hint" id="msg-dieta"></p>
   </div>
   <div class="card">
+    <h3>Añadir alimento personalizado</h3>
+    <label>Nombre</label><input class="big-input" type="text" id="custom-nombre" placeholder="Ej. Garbanzos cocidos">
+    <label>Categoría</label>
+    <select class="big-input" id="custom-cat">
+      <option>Proteína</option><option>Carbohidrato</option><option>Verdura</option><option>Fruta</option><option>Grasa</option>
+    </select>
+    <div class="row">
+      <div><label>kcal/100g</label><input class="big-input" type="number" id="custom-kcal" placeholder="164"></div>
+      <div><label>Prot/100g</label><input class="big-input" type="number" id="custom-prot" placeholder="8.9"></div>
+    </div>
+    <div class="row">
+      <div><label>Carb/100g</label><input class="big-input" type="number" id="custom-carb" placeholder="27"></div>
+      <div><label>Grasa/100g</label><input class="big-input" type="number" id="custom-grasa" placeholder="2.6"></div>
+    </div>
+    <button class="big-btn secondary" onclick="agregarAlimentoCustom()">GUARDAR ALIMENTO</button>
+    <p class="hint" id="msg-custom"></p>
+    <div id="lista-custom"></div>
+  </div>
+  <div class="card">
     <h3>Comidas de hoy</h3>
     <div id="comidas-hoy"></div>
   </div>
@@ -250,12 +274,19 @@ const ALIMENTOS_BASE=[
 {n:"Leche entera",cat:"Proteína",k:61,p:3.2,c:4.8,g:3.3},
 {n:"Yogurt natural",cat:"Proteína",k:59,p:3.5,c:4.7,g:3.3},
 {n:"Lentejas crudas",cat:"Proteína",k:336,p:24,c:60,g:1},
+{n:"Lentejas cocidas",cat:"Proteína",k:116,p:9,c:20,g:0.4},
 {n:"Frijol canario crudo",cat:"Proteína",k:330,p:22,c:60,g:1},
+{n:"Frijol cocido",cat:"Proteína",k:127,p:8.7,c:22,g:0.5},
+{n:"Garbanzos cocidos",cat:"Proteína",k:164,p:8.9,c:27,g:2.6},
 {n:"Bonito fresco",cat:"Proteína",k:130,p:23,c:0,g:4},
 {n:"Arroz blanco crudo",cat:"Carbohidrato",k:365,p:7,c:80,g:1},
-{n:"Avena",cat:"Carbohidrato",k:389,p:17,c:66,g:7},
-{n:"Papa blanca",cat:"Carbohidrato",k:77,p:2,c:17,g:0},
-{n:"Camote",cat:"Carbohidrato",k:86,p:1.6,c:20,g:0},
+{n:"Arroz blanco cocido",cat:"Carbohidrato",k:130,p:2.7,c:28,g:0.3},
+{n:"Avena cruda",cat:"Carbohidrato",k:389,p:17,c:66,g:7},
+{n:"Avena cocida",cat:"Carbohidrato",k:71,p:2.5,c:12,g:1.5},
+{n:"Papa blanca cruda",cat:"Carbohidrato",k:77,p:2,c:17,g:0},
+{n:"Papa cocida",cat:"Carbohidrato",k:87,p:2,c:20,g:0.1},
+{n:"Camote crudo",cat:"Carbohidrato",k:86,p:1.6,c:20,g:0},
+{n:"Camote cocido",cat:"Carbohidrato",k:90,p:2,c:21,g:0.1},
 {n:"Pan francés",cat:"Carbohidrato",k:270,p:8,c:55,g:2},
 {n:"Quinua cruda",cat:"Carbohidrato",k:368,p:14,c:64,g:6},
 {n:"Zanahoria",cat:"Verdura",k:41,p:0.9,c:10,g:0.2},
@@ -279,7 +310,7 @@ pierna:[{n:"Sentadilla goblet"},{n:"Puente de glúteo"}],
 core:[{n:"Pallof press con banda"},{n:"Dead bug"}]}},
 casa_propia:{nombre:"Tu casa (bandas)",patrones:{
 empuje:[{n:"Flexiones"},{n:"Press con banda"}],
-tiron:[{n:"Remo con banda"},{n:"Face pull con banda"}],
+tiron:[{n:"Remo con banda"},{n:"Remo invertido en mesa"}],
 pierna:[{n:"Sentadilla a cajón"},{n:"Puente de glúteo"}],
 core:[{n:"Dead bug"},{n:"Plancha"}]}},
 gimnasio:{nombre:"Gimnasio",patrones:{
@@ -292,6 +323,32 @@ empuje:[{n:"Flexiones pies elevados"},{n:"Press con banda"}],
 tiron:[{n:"Remo con banda"},{n:"Remo invertido en mesa"}],
 pierna:[{n:"Sentadilla búlgara"},{n:"Peso muerto a 1 pierna con banda"}],
 core:[{n:"Dead bug"},{n:"Plancha"}]}}
+};
+
+// Instrucciones de ejercicios
+const INSTRUCCIONES={
+"Press banca mancuernas":"Tumbado en banco, mancuernas a la altura del pecho. Empuja hacia arriba hasta casi extender codos. Baja controlado.<br><strong>Clave:</strong> escápulas retraídas, pies firmes en el suelo. No arquees la lumbar.",
+"Press hombro sentado mancuernas":"Sentado con respaldo, mancuernas a la altura de hombros. Empuja hacia arriba sin bloquear codos del todo.<br><strong>Clave:</strong> core activo, no arquees la espalda baja.",
+"Remo con mancuerna":"Apoya una rodilla y mano en banco. Tira de la mancuerna hacia la cadera, codo pegado al cuerpo.<br><strong>Clave:</strong> espalda recta, no rotes el tronco.",
+"Face pull con banda":"Banda anclada a la altura de la cara. Tira hacia la frente separando las manos.<br><strong>Clave:</strong> codos altos, aprieta escápulas al final.",
+"Sentadilla goblet":"Sostén una mancuerna o peso al pecho. Baja en sentadilla manteniendo el torso erguido.<br><strong>Clave:</strong> rodillas hacia afuera, peso en talones.",
+"Puente de glúteo":"Tumbado boca arriba, rodillas flexionadas. Eleva la cadera apretando glúteos.<br><strong>Clave:</strong> no arquees la lumbar al subir; el movimiento es de cadera.",
+"Pallof press con banda":"Banda anclada al lado, a la altura del pecho. Empuja las manos al frente resistiendo la rotación.<br><strong>Clave:</strong> core activo, no dejes que el torso gire.",
+"Dead bug":"Tumbado boca arriba, brazos y piernas arriba. Extiende brazo y pierna opuestos lentamente.<br><strong>Clave:</strong> lumbar pegada al suelo todo el tiempo.",
+"Flexiones":"Manos a la altura del pecho, cuerpo recto. Baja hasta casi tocar el suelo con el pecho.<br><strong>Clave:</strong> core activo, no dejes caer la cadera.",
+"Press con banda":"Banda bajo los pies o anclada. Empuja hacia arriba o al frente.<br><strong>Clave:</strong> controla la vuelta, no dejes que la banda te regrese de golpe.",
+"Remo con banda":"Banda anclada al frente. Tira hacia el torso separando codos.<br><strong>Clave:</strong> aprieta escápulas, no encojas los hombros.",
+"Remo invertido en mesa":"Colócate bajo una mesa robusta. Agarra el borde con ambas manos, cuerpo recto. Tira del pecho hacia la mesa.<br><strong>Clave:</strong> cuerpo en línea recta, glúteos activos. Si es muy difícil, flexiona las rodillas.",
+"Sentadilla a cajón":"De pie frente a una silla. Baja sentándote y luego empuja para levantarte.<br><strong>Clave:</strong> rodillas alineadas con pies, no dejes caer el peso hacia adelante.",
+"Plancha":"Apoyo en antebrazos y puntas de pies. Cuerpo recto.<br><strong>Clave:</strong> core activo, no dejes caer la cadera ni subas el culo.",
+"Press pecho máquina":"Sentado en máquina, empuja las asas al frente.<br><strong>Clave:</strong> ajusta el asiento para que las asas queden a la altura del pecho.",
+"Remo sentado máquina":"Sentado, tira de las asas hacia el torso.<br><strong>Clave:</strong> espalda recta, aprieta escápulas al final.",
+"Jalón al pecho":"Sentado, tira de la barra hacia el pecho.<br><strong>Clave:</strong> no eches el torso muy atrás; tira con los codos.",
+"Prensa de piernas":"Sentado en máquina, empuja la plataforma con los pies.<br><strong>Clave:</strong> no bloquees las rodillas del todo al extender.",
+"Sentadilla búlgara":"Pie trasero elevado en silla. Baja en sentadilla con la pierna delantera.<br><strong>Clave:</strong> rodilla delantera no pasa la punta del pie.",
+"Peso muerto a 1 pierna con banda":"De pie sobre una pierna, banda bajo el pie. Baja el torso hacia adelante mientras la otra pierna sube.<br><strong>Clave:</strong> espalda recta, movimiento de bisagra de cadera.",
+"Flexiones pies elevados":"Flexiones con los pies sobre una silla o escalón. Más difícil que las normales.<br><strong>Clave:</strong> mismo control que flexiones normales.",
+"Pallof press polea":"De pie de lado a la polea, empuja las manos al frente resistiendo la rotación.<br><strong>Clave:</strong> core activo, no dejes que el torso gire."
 };
 
 const PLANTILLAS_PLAN={
@@ -387,11 +444,25 @@ function renderEntreno(){
   c.innerHTML=patrones.map(p=>{
     const ops=perfil.patrones[p]||[];
     return '<div class="card"><h3 style="text-transform:capitalize">'+p+'</h3>'+
-      '<select class="big-input" id="sel-'+p+'">'+ops.map((o,i)=>'<option value="'+i+'">'+o.n+'</option>').join('')+'</select>'+
-      '<button class="big-btn secondary" onclick="verVariantes(\''+p+'\')">Ver variantes</button>'+
+      '<select class="big-input" id="sel-'+p+'" onchange="actualizarInstruccion(\''+p+'\')">'+ops.map((o,i)=>'<option value="'+i+'">'+o.n+'</option>').join('')+'</select>'+
+      '<button class="big-btn secondary" onclick="verInstruccion(\''+p+'\')">¿Cómo se hace?</button>'+
+      '<div class="instruccion" id="inst-'+p+'"></div>'+
+      '<button class="big-btn secondary" style="margin-top:6px" onclick="verVariantes(\''+p+'\')">Ver variantes</button>'+
       '<div id="var-'+p+'" style="display:none"></div></div>';
   }).join('');
   document.getElementById('sel-lugar').value=lugar;
+  patrones.forEach(p=>actualizarInstruccion(p));
+}
+
+function actualizarInstruccion(patron){
+  const sel=document.getElementById('sel-'+patron);if(!sel)return;
+  const nombre=sel.options[sel.selectedIndex].text;
+  const inst=INSTRUCCIONES[nombre]||'Instrucción no disponible todavía.';
+  const div=document.getElementById('inst-'+patron);if(div)div.innerHTML='<strong>'+nombre+'</strong><br>'+inst;
+}
+
+function verInstruccion(patron){
+  const div=document.getElementById('inst-'+patron);if(div)div.classList.toggle('show');
 }
 
 function verVariantes(patron){
@@ -407,6 +478,7 @@ function seleccionarVariante(patron,idx){
   if(sel&&v){let ex=false;for(let o of sel.options){if(o.text===v.n){ex=true;sel.value=o.value;break}}
     if(!ex){const opt=document.createElement('option');opt.text=v.n;opt.value=sel.options.length;sel.add(opt);sel.value=sel.options.length-1}}
   document.getElementById('var-'+patron).style.display='none';
+  actualizarInstruccion(patron);
 }
 
 function cambiarLugar(){const cfg=getConfig();cfg.lugar=document.getElementById('sel-lugar').value;setConfig(cfg);renderEntreno()}
@@ -453,6 +525,7 @@ function renderDieta(){
   const cats=['Proteína','Carbohidrato','Verdura','Fruta','Grasa'];
   document.getElementById('dieta-cat').innerHTML=cats.map(c=>'<button class="'+(c===catActual?'active':'')+'" onclick="filtrarCat(\''+c+'\')">'+c+'</button>').join('');
   filtrarDieta();
+  renderListaCustom();
 }
 function filtrarCat(cat){if(cat)catActual=cat;document.querySelectorAll('#dieta-cat button').forEach(b=>b.classList.toggle('active',b.textContent===catActual));filtrarDieta()}
 function filtrarDieta(){
@@ -480,6 +553,36 @@ function renderComidasHoy(){
   let t={k:0,p:0,c:0,g:0};
   c.innerHTML=d.map(x=>{t.k+=x.k;t.p+=x.p;t.c+=x.c;t.g+=x.gr;return '<div class="stat"><span>'+x.nombre+' ('+x.g+'g)</span><span>'+x.k.toFixed(0)+' kcal</span></div>'}).join('');
   c.innerHTML+='<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px"><div class="stat"><span><strong>Total</strong></span><span><strong>'+t.k.toFixed(0)+' kcal</strong></span></div><div class="stat"><span>Proteína</span><span>'+t.p.toFixed(0)+'g</span></div><div class="stat"><span>Carbohidratos</span><span>'+t.c.toFixed(0)+'g</span></div><div class="stat"><span>Grasas</span><span>'+t.g.toFixed(0)+'g</span></div></div>';
+}
+
+function agregarAlimentoCustom(){
+  const n=document.getElementById('custom-nombre').value.trim();
+  const cat=document.getElementById('custom-cat').value;
+  const k=parseFloat(document.getElementById('custom-kcal').value);
+  const p=parseFloat(document.getElementById('custom-prot').value)||0;
+  const c=parseFloat(document.getElementById('custom-carb').value)||0;
+  const g=parseFloat(document.getElementById('custom-grasa').value)||0;
+  if(!n||isNaN(k)){alert('Completa nombre y kcal');return}
+  let d=load(K.custom);d.push({n,cat,k,p,c,g});save(K.custom,d);
+  document.getElementById('msg-custom').textContent='✓ Alimento guardado';
+  setTimeout(()=>document.getElementById('msg-custom').textContent='',2000);
+  document.getElementById('custom-nombre').value='';
+  document.getElementById('custom-kcal').value='';
+  document.getElementById('custom-prot').value='';
+  document.getElementById('custom-carb').value='';
+  document.getElementById('custom-grasa').value='';
+  renderListaCustom();
+}
+
+function renderListaCustom(){
+  const d=load(K.custom);const c=document.getElementById('lista-custom');
+  if(!d.length){c.innerHTML='';return}
+  c.innerHTML='<p style="font-size:12px;color:var(--muted);margin-top:8px">Tus alimentos:</p>'+
+    d.map((a,i)=>'<div class="stat" style="border-bottom:1px solid var(--border)"><span>'+a.n+'</span><span>'+a.k+' kcal <button class="big-btn danger" style="width:auto;padding:2px 8px;font-size:11px;margin:0 0 0 8px" onclick="borrarCustom('+i+')">×</button></span></div>').join('');
+}
+
+function borrarCustom(i){
+  let d=load(K.custom);d.splice(i,1);save(K.custom,d);renderListaCustom();
 }
 
 // ========== PROGRESO ==========
@@ -517,7 +620,6 @@ let vistaMusculo='frontal';
 function setVistaMusculo(v){vistaMusculo=v;document.getElementById('btn-frontal').classList.toggle('active',v==='frontal');document.getElementById('btn-posterior').classList.toggle('active',v==='posterior');renderMusculo()}
 
 function renderMusculo(){
-  // Calcular volumen por grupo en últimas 2 semanas
   const hace14=new Date();hace14.setDate(hace14.getDate()-14);const iso=hace14.toISOString().slice(0,10);
   const ent=load(K.ent).filter(s=>s.fecha>=iso);
   const vol={pecho:0,espalda:0,hombro:0,biceps:0,triceps:0,abdomen:0,cuadriceps:0,isquios:0,gluteos:0,pantorrillas:0};
@@ -554,14 +656,12 @@ function evaluarNivel(){
 function renderNivel(){
   const cfg=getConfig();const n=cfg.nivel||1;const nom=['','Acondicionamiento','Desarrollo muscular','Recomposición','Acondicionamiento deportivo'];
   document.getElementById('nivel-actual').innerHTML='<div class="stat"><span><strong>Nivel '+n+'</strong></span><span>'+nom[n]+'</span></div><div class="level-bar"><div style="width:'+(n/4*100)+'%"></div></div>';
-  // Racha
   const r=calcularRacha();const m=mejorRacha();
   document.getElementById('racha-info').innerHTML='<div class="stat"><span><strong>🔥 '+r+' días</strong></span><span>Mejor: '+m+'</span></div>';
   const cal=document.getElementById('streak-cal');const dias=load(K.hoy).map(d=>d.fecha);
   const hoy=new Date();let html='';
   for(let i=9;i>=0;i--){const d=new Date(hoy);d.setDate(d.getDate()-i);const iso=d.toISOString().slice(0,10);html+='<div class="'+(dias.includes(iso)?'on':'')+'"></div>'}
   cal.innerHTML=html;
-  // Plan
   const plan=PLANTILLAS_PLAN[getConfig().plantilla];
   const diasSem=['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
   document.getElementById('plan-semana').innerHTML=diasSem.map(d=>'<div class="stat"><span>'+d.charAt(0).toUpperCase()+d.slice(1)+'</span><span>'+plan.dias[d].nombre+'</span></div>').join('');
@@ -602,7 +702,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('racha-header').textContent='🔥 '+calcularRacha();
   renderHoy();renderEntreno();renderDieta();renderProgreso();renderNivel();renderExtraSelect();calcularExtra();renderComidasHoy();evaluarNivel();
   setDolor(2);setAdorm('no');
-  // Banner inactividad
   const pausas=load(K.hoy).find(d=>d.fecha===hoyISO());
   if(!pausas||!pausas.pausas){document.getElementById('banner-inactividad').innerHTML='<div class="banner">¿Ya te moviste hoy? Registra una pausa activa en "Sesión de hoy".</div>'}
 });
