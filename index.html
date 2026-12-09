@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Mi Entrenador</title>
 <style>
-  :root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#22c55e;--danger:#ef4444;--border:#334155;--heat-high:#ef4444;--heat-mid:#f59e0b;--heat-low:#475569;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+  :root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#22c55e;--danger:#ef4444;--border:#334155;--heat-high:#ef4444;--heat-mid:#f59e0b;--heat-low:#475569;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--blanco:#e2e8f0}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding-bottom:72px}
   header{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:10}
@@ -512,16 +512,19 @@ function evaluarMacro(valor,obj){
   if(valor>=obj.min&&valor<=obj.max)return{estado:'verde',color:'#22c55e',pct:100};
   if(valor<obj.min){
     const pct=Math.round((valor/obj.min)*100);
-    const estado=valor>=obj.min*0.8?'amarillo':'rojo';
-    return{estado,color:estado==='amarillo'?'#f59e0b':'#ef4444',pct};
+    if(valor<obj.min*0.5)return{estado:'blanco',color:'#e2e8f0',pct};
+    return{estado:'amarillo',color:'#f59e0b',pct};
   }
   const pct=Math.round((obj.max/valor)*100);
-  const estado=valor<=obj.max*1.15?'amarillo':'rojo';
-  return{estado,color:estado==='amarillo'?'#f59e0b':'#ef4444',pct};
+  return{estado:'rojo',color:'#ef4444',pct};
 }
 
 function mensajeMacro(nombre,valor,obj,unidad){
-  if(valor<obj.min)return'Te faltan '+(obj.min-valor).toFixed(0)+' '+unidad+' de '+nombre+'.';
+  if(valor<obj.min){
+    const falta=(obj.min-valor).toFixed(0);
+    if(valor<obj.min*0.5)return'Aún estás lejos del objetivo de '+nombre+'. Sigue registrando comidas.';
+    return'Te faltan '+falta+' '+unidad+' de '+nombre+'.';
+  }
   if(valor>obj.max)return'Te pasaste '+(valor-obj.max).toFixed(0)+' '+unidad+' de '+nombre+'.';
   return'';
 }
@@ -564,14 +567,13 @@ function renderResumenMacrosHoy(){
 
 // ========== SUGERENCIAS DE ALIMENTOS ==========
 function getPorcionesSugeridas(alimento){
-  // Porciones razonables según categoría
   if(alimento.cat==='Proteína')return[100,150,200];
   if(alimento.cat==='Carbohidrato')return[50,80,100];
   if(alimento.cat==='Grasa')return[10,20,30];
   return[100,150,200];
 }
 
-function calcularImpacto(alimento,gramos,actuales){
+function calcularImpacto(alimento,gramos){
   const f=gramos/100;
   return{
     k:alimento.k*f,
@@ -584,7 +586,6 @@ function calcularImpacto(alimento,gramos,actuales){
 }
 
 function empeoraMacro(impacto,actuales){
-  // Devuelve true si el impacto empeora un macro que ya está en verde o amarillo
   const nuevoK=actuales.k+impacto.k;
   const nuevoP=actuales.p+impacto.p;
   const nuevoC=actuales.c+impacto.c;
@@ -593,7 +594,6 @@ function empeoraMacro(impacto,actuales){
   const evP=evaluarMacro(nuevoP,OBJETIVOS.proteina);
   const evC=evaluarMacro(nuevoC,OBJETIVOS.carbos);
   const evG=evaluarMacro(nuevoG,OBJETIVOS.grasas);
-  // Si algún macro pasa a rojo, empeora
   if(evK.estado==='rojo'&&evaluarMacro(actuales.k,OBJETIVOS.kcal).estado!=='rojo')return true;
   if(evP.estado==='rojo'&&evaluarMacro(actuales.p,OBJETIVOS.proteina).estado!=='rojo')return true;
   if(evC.estado==='rojo'&&evaluarMacro(actuales.c,OBJETIVOS.carbos).estado!=='rojo')return true;
@@ -611,7 +611,6 @@ function getCategoriaParaMacro(nombreMacro){
 function renderSugerencias(){
   const t=getTotalesHoy();
   if(t.k===0)return'';
-  const evK=evaluarMacro(t.k,OBJETIVOS.kcal);
   const evP=evaluarMacro(t.p,OBJETIVOS.proteina);
   const evC=evaluarMacro(t.c,OBJETIVOS.carbos);
   const evG=evaluarMacro(t.g,OBJETIVOS.grasas);
@@ -625,28 +624,22 @@ function renderSugerencias(){
     const cat=getCategoriaParaMacro(m.nombre);
     if(!cat)return;
     const alimentos=getAlimentos().filter(a=>a.cat===cat);
-    // Calcular brecha
-    let brecha;
+    let brecha=0;
     if(m.actual<m.obj.min)brecha=m.obj.min-m.actual;
-    else brecha=0;
     if(brecha<=0)return;
-    // Generar candidatos
     const candidatos=[];
     alimentos.forEach(a=>{
       getPorcionesSugeridas(a).forEach(g=>{
-        const imp=calcularImpacto(a,g,t);
+        const imp=calcularImpacto(a,g);
         const cubre=imp[m.nombre==='proteina'?'p':m.nombre==='carbos'?'c':'g'];
         if(cubre<=0)return;
         candidatos.push({alimento:a,impacto:imp,cubre});
       });
     });
-    // Ordenar por cercanía a la brecha
     candidatos.sort((a,b)=>Math.abs(a.cubre-brecha)-Math.abs(b.cubre-brecha));
-    // Primera pasada: conservadoras
     let sugerencias=candidatos.filter(c=>!empeoraMacro(c.impacto,t)).slice(0,3);
     let esConservadora=true;
     if(!sugerencias.length){
-      // Segunda pasada: las que menos empeoran
       sugerencias=candidatos.slice(0,3);
       esConservadora=false;
     }
