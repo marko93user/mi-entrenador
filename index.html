@@ -109,9 +109,10 @@
   .calendario .dia.vacio{background:var(--bg)}
   .calendario .dia.header{background:none;border:none;font-weight:700;color:var(--muted);font-size:10px}
   .calendario .dia .extra-dot{position:absolute;bottom:2px;right:2px;width:5px;height:5px;border-radius:50%;background:#38bdf8}
-  .estado-icono{font-size:18px;margin-right:6px}
   .barra-pasos{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin:4px 0 8px}
   .barra-pasos div{height:100%;background:var(--accent);border-radius:4px;transition:width .3s}
+  .vista-previa{background:rgba(56,189,248,.08);border:1px solid #38bdf8;border-radius:8px;padding:10px;margin-top:10px;font-size:13px;line-height:1.5}
+  .vista-previa .titulo-preview{font-weight:700;color:#38bdf8;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -230,6 +231,7 @@
       <div><label>Cantidad (g)</label><input class="big-input" type="number" id="dieta-cantidad" value="100" oninput="actualizarMacros()"></div>
     </div>
     <div class="notice" id="dieta-resultado">→ —</div>
+    <div class="vista-previa" id="vista-previa-impacto"></div>
     <button class="big-btn" onclick="agregarComida()">AÑADIR AL DÍA</button>
     <p class="hint" id="msg-dieta"></p>
   </div>
@@ -723,6 +725,37 @@ function renderResumenMacrosHoy(){
   if(sh)sh.innerHTML=sug;
 }
 
+// ========== VISTA PREVIA DE IMPACTO ==========
+function renderVistaPrevia(){
+  const c=document.getElementById('vista-previa-impacto');
+  if(!c)return;
+  const n=document.getElementById('dieta-nombre').value;
+  const a=getAlimentos().find(x=>x.n===n);
+  if(!a){c.innerHTML='';return}
+  const g=parseFloat(document.getElementById('dieta-cantidad').value)||100;
+  const f=g/100;
+  const actual=getTotalesHoy();
+  const nuevo={
+    k:actual.k+a.k*f,
+    p:actual.p+a.p*f,
+    c:actual.c+a.c*f,
+    g:actual.g+a.g*f
+  };
+  const evK=evaluarMacro(nuevo.k,OBJETIVOS.kcal);
+  const evP=evaluarMacro(nuevo.p,OBJETIVOS.proteina);
+  const evC=evaluarMacro(nuevo.c,OBJETIVOS.carbos);
+  const evG=evaluarMacro(nuevo.g,OBJETIVOS.grasas);
+  const bar=(nombre,valor,obj,unidad,ev)=>{
+    return '<div class="macro-label"><span>'+nombre+'</span><span style="color:'+ev.color+'">'+valor.toFixed(0)+' / '+obj.min+'-'+obj.max+' '+unidad+'</span></div>'+
+      '<div class="macro-bar"><div style="width:'+Math.min(ev.pct,100)+'%;background:'+ev.color+'"></div></div>';
+  };
+  c.innerHTML='<div class="titulo-preview">📊 Impacto en el día si lo añades</div>'+
+    bar('Calorías',nuevo.k,OBJETIVOS.kcal,'kcal',evK)+
+    bar('Proteína',nuevo.p,OBJETIVOS.proteina,'g',evP)+
+    bar('Carbohidratos',nuevo.c,OBJETIVOS.carbos,'g',evC)+
+    bar('Grasas',nuevo.g,OBJETIVOS.grasas,'g',evG);
+}
+
 // ========== SUGERENCIAS DE ALIMENTOS ==========
 function getPorcionesSugeridas(alimento){
   if(alimento.cat==='Proteína')return[100,150,200];
@@ -1100,16 +1133,17 @@ function filtrarDieta(){
 function seleccionarAlimento(n){document.getElementById('dieta-nombre').value=n;actualizarMacros()}
 function actualizarMacros(){
   const n=document.getElementById('dieta-nombre').value;const a=getAlimentos().find(x=>x.n===n);
-  if(!a){document.getElementById('dieta-resultado').textContent='→ —';return}
+  if(!a){document.getElementById('dieta-resultado').textContent='→ —';document.getElementById('vista-previa-impacto').innerHTML='';return}
   const g=parseFloat(document.getElementById('dieta-cantidad').value)||100;const f=g/100;
   document.getElementById('dieta-resultado').textContent='→ '+(a.k*f).toFixed(0)+' kcal · P '+(a.p*f).toFixed(1)+'g · C '+(a.c*f).toFixed(1)+'g · G '+(a.g*f).toFixed(1)+'g';
+  renderVistaPrevia();
 }
 function agregarComida(){
   const n=document.getElementById('dieta-nombre').value;const a=getAlimentos().find(x=>x.n===n);
   if(!a){alert('Selecciona un alimento');return}
   const g=parseFloat(document.getElementById('dieta-cantidad').value)||100;const f=g/100;
   let d=load(K.dieta);d.push({fecha:hoyISO(),nombre:n,g,k:a.k*f,p:a.p*f,c:a.c*f,gr:a.g*f});save(K.dieta,d);
-  document.getElementById('msg-dieta').textContent='✓ Añadido';setTimeout(()=>document.getElementById('msg-dieta').textContent='',2000);renderComidasHoy();renderResumenMacrosHoy();
+  document.getElementById('msg-dieta').textContent='✓ Añadido';setTimeout(()=>document.getElementById('msg-dieta').textContent='',2000);renderComidasHoy();renderResumenMacrosHoy();renderVistaPrevia();
 }
 function renderComidasHoy(){
   const d=load(K.dieta).filter(x=>x.fecha===hoyISO());const c=document.getElementById('comidas-hoy');
