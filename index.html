@@ -145,7 +145,6 @@
     <div class="more-fields">
       <label>Cintura (cm)</label><input class="big-input" type="number" id="cintura" placeholder="90">
       <label>Sueño (h)</label><input class="big-input" type="number" id="sueno" step="0.5" placeholder="7">
-      <label>Pasos del día</label><input class="big-input" type="number" id="pasos" placeholder="4000" oninput="actualizarPasos()">
       <label>Notas</label><input class="big-input" type="text" id="notas" placeholder="¿Cómo te sentiste?">
     </div>
     <p class="hint" id="msg-hoy"></p>
@@ -161,7 +160,11 @@
   </div>
   <div class="card">
     <h3>Pasos de hoy</h3>
+    <label>Ingresa tus pasos</label>
+    <input class="big-input" type="number" id="pasos-input" placeholder="Ej. 4500">
+    <button class="big-btn" onclick="guardarPasos()">GUARDAR PASOS</button>
     <div id="pasos-hoy"></div>
+    <p class="hint" id="msg-pasos"></p>
   </div>
   <div class="card">
     <h3>Últimos registros</h3>
@@ -540,15 +543,27 @@ function setDolor(v){dolorVal=v;document.querySelectorAll('#dolor-row button').f
 function setAdorm(v){adormVal=v;document.getElementById('btn-adorm-no').classList.toggle('active',v==='no');document.getElementById('btn-adorm-si').classList.toggle('active',v==='si')}
 
 function guardarHoy(){
-  const e={fecha:hoyISO(),peso:parseFloat(document.getElementById('peso').value)||null,cintura:parseFloat(document.getElementById('cintura').value)||null,dolor:dolorVal,adormecimiento:adormVal,sueno:parseFloat(document.getElementById('sueno').value)||null,pasos:parseInt(document.getElementById('pasos').value)||0,notas:document.getElementById('notas').value.trim()};
+  const e={fecha:hoyISO(),peso:parseFloat(document.getElementById('peso').value)||null,cintura:parseFloat(document.getElementById('cintura').value)||null,dolor:dolorVal,adormecimiento:adormVal,sueno:parseFloat(document.getElementById('sueno').value)||null,notas:document.getElementById('notas').value.trim()};
   let d=load(K.hoy);const i=d.findIndex(x=>x.fecha===e.fecha);
   if(i>=0)d[i]=e;else d.push(e);d.sort((a,b)=>a.fecha.localeCompare(b.fecha));save(K.hoy,d);
   document.getElementById('msg-hoy').textContent='✓ Guardado';setTimeout(()=>document.getElementById('msg-hoy').textContent='',2000);
-  // Actualizar estado de pasos
+  renderHoy();renderProgreso();renderNivel();renderResumenMacrosHoy();renderEstadoSesion();
+}
+
+function guardarPasos(){
+  const val=parseInt(document.getElementById('pasos-input').value)||0;
+  if(val<=0){alert('Ingresa un número de pasos válido');return}
+  let d=load(K.hoy);const hoy=hoyISO();let e=d.find(x=>x.fecha===hoy);
+  if(!e){e={fecha:hoy,dolor:0,adormecimiento:'no',pasos:0};d.push(e)}
+  e.pasos=val;
+  const idx=d.findIndex(x=>x.fecha===hoy);
+  if(idx>=0)d[idx]=e;else d.push(e);
+  save(K.hoy,d);
   const umbral=getUmbralPasos();
-  if(e.pasos>=umbral){actualizarEstadoSesion('pasos',true)}
-  else{actualizarEstadoSesion('pasos',false)}
-  renderHoy();renderProgreso();renderNivel();renderResumenMacrosHoy();renderEstadoSesion();renderPasosHoy();
+  actualizarEstadoSesion('pasos',val>=umbral);
+  document.getElementById('msg-pasos').textContent='✓ Pasos guardados: '+val;
+  setTimeout(()=>document.getElementById('msg-pasos').textContent='',2500);
+  renderPasosHoy();renderHoy();renderProgreso();
 }
 
 function renderHoy(){
@@ -565,22 +580,19 @@ function registrarPausa(){
   setTimeout(()=>document.getElementById('msg-pausa').textContent='',3000);
 }
 
-function actualizarPasos(){
-  const val=parseInt(document.getElementById('pasos').value)||0;
-  renderPasosHoy();
-}
-
 function renderPasosHoy(){
   const hoyData=load(K.hoy).find(x=>x.fecha===hoyISO());
   const pasos=hoyData?hoyData.pasos||0:0;
   const umbral=getUmbralPasos();
   const pct=Math.min((pasos/umbral)*100,100);
+  const input=document.getElementById('pasos-input');
+  if(input&&pasos>0&&!input.value)input.value=pasos;
   const c=document.getElementById('pasos-hoy');
   if(!c)return;
   const color=pasos>=umbral?'#22c55e':'#f59e0b';
-  c.innerHTML='<div class="stat"><span>Pasos de hoy</span><span style="color:'+color+'">'+pasos+' / '+umbral+'</span></div>'+
+  c.innerHTML='<div class="stat"><span>Progreso de hoy</span><span style="color:'+color+'">'+pasos+' / '+umbral+'</span></div>'+
     '<div class="barra-pasos"><div style="width:'+pct+'%;background:'+color+'"></div></div>'+
-    (pasos>=umbral?'<div class="notice" style="margin-top:8px">✓ Objetivo de pasos cumplido</div>':'<p class="hint">Te faltan '+(umbral-pasos)+' pasos para el objetivo.</p>');
+    (pasos>=umbral?'<div class="notice" style="margin-top:8px">✓ Objetivo de pasos cumplido</div>':(pasos>0?'<p class="hint">Te faltan '+(umbral-pasos)+' pasos para el objetivo.</p>':'<p class="hint">Aún no has registrado pasos hoy.</p>'));
 }
 
 // ========== ESTADO DE SESIÓN DIARIA ==========
@@ -1297,8 +1309,8 @@ function showTab(id,btn){
   if(id==='mas')renderNivel();
   if(id==='entreno')renderEntreno();
   if(id==='dieta')renderDieta();
-  if(id==='hoy')renderResumenMacrosHoy();
-  renderEstadoSesion();renderPasosHoy();
+  if(id==='hoy'){renderResumenMacrosHoy();renderPasosHoy()}
+  renderEstadoSesion();
 }
 
 // ========== INICIALIZACIÓN ==========
