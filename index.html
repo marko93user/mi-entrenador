@@ -544,6 +544,10 @@ function guardarHoy(){
   let d=load(K.hoy);const i=d.findIndex(x=>x.fecha===e.fecha);
   if(i>=0)d[i]=e;else d.push(e);d.sort((a,b)=>a.fecha.localeCompare(b.fecha));save(K.hoy,d);
   document.getElementById('msg-hoy').textContent='✓ Guardado';setTimeout(()=>document.getElementById('msg-hoy').textContent='',2000);
+  // Actualizar estado de pasos
+  const umbral=getUmbralPasos();
+  if(e.pasos>=umbral){actualizarEstadoSesion('pasos',true)}
+  else{actualizarEstadoSesion('pasos',false)}
   renderHoy();renderProgreso();renderNivel();renderResumenMacrosHoy();renderEstadoSesion();renderPasosHoy();
 }
 
