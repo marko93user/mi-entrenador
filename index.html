@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Mi Entrenador</title>
+<link rel="apple-touch-icon" href="icono.png">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;600&family=Bebas+Neue&family=Roboto+Condensed:wght@400;700&family=Special+Elite&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    /* ===== CYBERPUNK (default) ===== */
     --bg:#05070d; --card:#0a0f1a; --text:#e0f7ff; --muted:#5c8a9e;
     --border:#0e3a4a; --accent:#00ffff; --accent2:#ff00ff;
     --accent-glow:rgba(0,255,255,.5); --alert:#ffff00;
@@ -178,6 +178,21 @@
   .legend{display:flex;gap:12px;justify-content:center;font-size:10px;color:var(--muted);margin-bottom:10px}
   .legend span{display:flex;align-items:center;gap:4px}
   .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  /* ===== LISTA DE ALIMENTOS MEJORADA ===== */
+  .food-list{max-height:320px;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);margin-bottom:10px;box-shadow:inset 0 0 12px rgba(0,0,0,.3)}
+  .food-item{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;font-size:14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s,border-color .15s,padding-left .15s;position:relative;background:var(--card)}
+  .food-item:last-child{border-bottom:none}
+  .food-item:active,.food-item:hover{background:rgba(0,255,255,.08);border-left:3px solid var(--accent);padding-left:11px}
+  body.tema-constructivismo .food-item:active,body.tema-constructivismo .food-item:hover{background:rgba(211,47,47,.15);border-left:3px solid var(--accent)}
+  body.tema-postpunk .food-item:active,body.tema-postpunk .food-item:hover{background:rgba(139,92,246,.12);border-left:3px solid var(--accent)}
+  .food-item.selected{background:rgba(0,255,255,.12);border-left:3px solid var(--accent);padding-left:11px}
+  body.tema-constructivismo .food-item.selected{background:rgba(211,47,47,.2);border-left:3px solid var(--accent)}
+  body.tema-postpunk .food-item.selected{background:rgba(139,92,246,.18);border-left:3px solid var(--accent)}
+  .food-item.selected::after{content:"✓";color:var(--accent);font-weight:700;margin-left:8px;font-family:var(--font-title)}
+  .food-item .kcal{color:var(--muted);font-size:12px;font-family:var(--font-title);white-space:nowrap;margin-left:8px}
+  .food-cat{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}
+  .food-cat button{padding:8px 14px;border-radius:20px;border:1px solid var(--border);background:var(--bg);color:var(--muted);font-size:11px;white-space:nowrap;font-weight:600;font-family:var(--font-title);letter-spacing:.06em;text-transform:uppercase}
+  .food-cat button.active{background:var(--accent);color:#05070d;border-color:var(--accent)}
 </style>
 </head>
 <body class="tema-cyberpunk">
@@ -304,9 +319,9 @@
   <div class="card">
     <div class="card-title-deco"></div>
     <h3>Buscar alimento</h3>
-    <input class="search-box big-input" type="text" id="dieta-buscar" placeholder="🔍 Buscar…" oninput="filtrarDieta()">
+    <input class="big-input" type="text" id="dieta-buscar" placeholder="🔍 Buscar…" oninput="filtrarDieta()">
     <div class="food-cat" id="dieta-cat"></div>
-    <div id="dieta-lista"></div>
+    <div class="food-list" id="dieta-lista"></div>
   </div>
   <div class="card">
     <div class="card-title-deco"></div>
@@ -686,7 +701,6 @@ function guardarHoy(){
   document.getElementById('msg-hoy').textContent='✓ Guardado';setTimeout(()=>document.getElementById('msg-hoy').textContent='',2000);
   renderHoy();renderProgreso();renderNivel();renderResumenMacrosHoy();renderEstadoSesion();
 }
-
 function guardarPasos(){
   const val=parseInt(document.getElementById('pasos-input').value)||0;
   if(val<=0){alert('Ingresa un número de pasos válido');return}
@@ -704,13 +718,11 @@ function guardarPasos(){
   setTimeout(()=>document.getElementById('msg-pasos').textContent='',2500);
   renderPasosHoy();renderHoy();renderProgreso();
 }
-
 function renderHoy(){
   const d=load(K.hoy).slice().reverse().slice(0,5);const c=document.getElementById('lista-hoy');
   if(!d.length){c.innerHTML='<p class="hint">Sin registros.</p>';return}
   c.innerHTML=d.map(x=>{const p=[];if(x.peso)p.push('Peso '+x.peso+' kg');if(x.dolor!==undefined)p.push('Dolor '+x.dolor+'/10');if(x.adormecimiento==='si')p.push('⚠ Adormecimiento');if(x.pasos)p.push('Pasos '+x.pasos);return '<div class="stat"><span>'+x.fecha+'</span><span>'+p.join(' · ')+'</span></div>'}).join('');
 }
-
 function renderPasosHoy(){
   const hoyData=load(K.hoy).find(x=>x.fecha===hoyISO());
   const pasos=hoyData?hoyData.pasos||0:0;
@@ -731,17 +743,8 @@ function getDiaHoy(){const dias=['domingo','lunes','martes','miercoles','jueves'
 function getTipoDiaHoy(){const cfg=getConfig();const plan=PLANTILLAS_PLAN[cfg.plantilla];const dia=plan.dias[getDiaHoy()];return dia?dia.tipo:'descanso'}
 function getNombreDiaHoy(){const cfg=getConfig();const plan=PLANTILLAS_PLAN[cfg.plantilla];const dia=plan.dias[getDiaHoy()];return dia?dia.nombre:'Descanso'}
 function getPatronesHoy(){const cfg=getConfig();const plan=PLANTILLAS_PLAN[cfg.plantilla];const dia=plan.dias[getDiaHoy()];if(!dia||dia.tipo!=='fuerza')return[];return dia.patrones}
-
-function getSesionTipoHoy(){
-  const d=loadObj(K.sesionTipo)||{};
-  return d[hoyISO()]||getTipoDiaHoy();
-}
-function setSesionTipoHoy(tipo){
-  const d=loadObj(K.sesionTipo)||{};
-  d[hoyISO()]=tipo;
-  save(K.sesionTipo,d);
-}
-
+function getSesionTipoHoy(){const d=loadObj(K.sesionTipo)||{};return d[hoyISO()]||getTipoDiaHoy()}
+function setSesionTipoHoy(tipo){const d=loadObj(K.sesionTipo)||{};d[hoyISO()]=tipo;save(K.sesionTipo,d)}
 function mostrarSelectorSesion(){
   const c=document.getElementById('selector-sesion');
   if(c.style.display==='block'){c.style.display='none';return}
@@ -752,17 +755,10 @@ function mostrarSelectorSesion(){
     '<button class="big-btn '+(actual==='movilidad'?'':'secondary')+'" onclick="elegirSesion(\'movilidad\')">MOVILIDAD + SUELO PÉLVICO</button>'+
     '<button class="big-btn '+(actual==='descanso'?'':'secondary')+'" onclick="elegirSesion(\'descanso\')">DESCANSO</button>';
 }
-function elegirSesion(tipo){
-  setSesionTipoHoy(tipo);
-  document.getElementById('selector-sesion').style.display='none';
-  renderEntreno();renderEstadoSesion();renderCalendario();
-}
+function elegirSesion(tipo){setSesionTipoHoy(tipo);document.getElementById('selector-sesion').style.display='none';renderEntreno();renderEstadoSesion();renderCalendario()}
 
 // ========== ESTADO DE SESIÓN ==========
-function getEstadoSesion(fecha){
-  const d=loadObj('me_sesion')||{};
-  return d[fecha]||{fuerza:false,movilidad:false,pelvico:false,pasos:false,extra:false,completo:false};
-}
+function getEstadoSesion(fecha){const d=loadObj('me_sesion')||{};return d[fecha]||{fuerza:false,movilidad:false,pelvico:false,pasos:false,extra:false,completo:false}}
 function setEstadoSesion(fecha,estado){
   const d=loadObj('me_sesion')||{};
   const tipo=getSesionTipoHoy();
@@ -771,17 +767,9 @@ function setEstadoSesion(fecha,estado){
   else if(tipo==='descanso')estado.completo=estado.pasos;
   d[fecha]=estado;save('me_sesion',d);
 }
-function actualizarEstadoSesion(bloque,valor){
-  const hoy=hoyISO();
-  const est=getEstadoSesion(hoy);
-  est[bloque]=valor;
-  setEstadoSesion(hoy,est);
-  renderEstadoSesion();
-  renderCalendario();
-}
+function actualizarEstadoSesion(bloque,valor){const hoy=hoyISO();const est=getEstadoSesion(hoy);est[bloque]=valor;setEstadoSesion(hoy,est);renderEstadoSesion();renderCalendario()}
 function verificarSesionFuerzaCompleta(){
-  const patrones=getPatronesHoy();
-  if(!patrones.length)return false;
+  const patrones=getPatronesHoy();if(!patrones.length)return false;
   const lugar=getLugarActual();
   for(const patron of patrones){
     const ops=getPatronesConCustom(lugar,patron);
@@ -795,11 +783,8 @@ function verificarSesionFuerzaCompleta(){
   return true;
 }
 function renderEstadoSesion(){
-  const hoy=hoyISO();
-  const est=getEstadoSesion(hoy);
-  const tipo=getSesionTipoHoy();
-  const c=document.getElementById('estado-sesion-hoy');
-  if(!c)return;
+  const hoy=hoyISO();const est=getEstadoSesion(hoy);const tipo=getSesionTipoHoy();
+  const c=document.getElementById('estado-sesion-hoy');if(!c)return;
   const icono=v=>v?'✅':'⬜';
   let html='';
   if(tipo==='fuerza'){
@@ -823,14 +808,10 @@ function renderEstadoSesion(){
   if(est.extra)html+='<div class="stat"><span>Actividad extra</span><span>✅</span></div>';
   c.innerHTML=html;
 }
-
 function renderCalendario(){
-  const c=document.getElementById('calendario-mes');
-  if(!c)return;
-  const ahora=new Date();
-  const año=ahora.getFullYear(),mes=ahora.getMonth();
-  const diasMes=new Date(año,mes+1,0).getDate();
-  const primerDia=new Date(año,mes,1).getDay();
+  const c=document.getElementById('calendario-mes');if(!c)return;
+  const ahora=new Date();const año=ahora.getFullYear(),mes=ahora.getMonth();
+  const diasMes=new Date(año,mes+1,0).getDate();const primerDia=new Date(año,mes,1).getDay();
   const nombres=['D','L','M','X','J','V','S'];
   let html='<div class="calendario">';
   nombres.forEach(n=>html+='<div class="dia header">'+n+'</div>');
@@ -841,8 +822,7 @@ function renderCalendario(){
     let clase='vacio';
     if(est.completo)clase='completo';
     else if(est.fuerza||est.movilidad||est.pelvico||est.pasos)clase='parcial';
-    let dot='';
-    if(est.extra)dot='<span class="extra-dot"></span>';
+    let dot='';if(est.extra)dot='<span class="extra-dot"></span>';
     html+='<div class="dia '+clase+'">'+d+dot+'</div>';
   }
   html+='</div>';
@@ -899,8 +879,7 @@ function renderResumenMacrosHoy(){
 
 // ========== VISTA PREVIA DE IMPACTO ==========
 function renderVistaPrevia(){
-  const c=document.getElementById('vista-previa-impacto');
-  if(!c)return;
+  const c=document.getElementById('vista-previa-impacto');if(!c)return;
   const n=document.getElementById('dieta-nombre').value;
   const a=getAlimentos().find(x=>x.n===n);
   if(!a){c.innerHTML='';return}
@@ -942,15 +921,9 @@ function empeoraMacro(impacto,actuales){
   if(evaluarMacro(nuevoG,OBJETIVOS.grasas).estado==='rojo'&&evaluarMacro(actuales.g,OBJETIVOS.grasas).estado!=='rojo')return true;
   return false;
 }
-function getCategoriaParaMacro(nombreMacro){
-  if(nombreMacro==='proteina')return'Proteína';
-  if(nombreMacro==='carbos')return'Carbohidrato';
-  if(nombreMacro==='grasas')return'Grasa';
-  return null;
-}
+function getCategoriaParaMacro(nombreMacro){if(nombreMacro==='proteina')return'Proteína';if(nombreMacro==='carbos')return'Carbohidrato';if(nombreMacro==='grasas')return'Grasa';return null}
 function renderSugerencias(){
-  const t=getTotalesHoy();
-  if(t.k===0)return'';
+  const t=getTotalesHoy();if(t.k===0)return'';
   const evP=evaluarMacro(t.p,OBJETIVOS.proteina);
   const evC=evaluarMacro(t.c,OBJETIVOS.carbos);
   const evG=evaluarMacro(t.g,OBJETIVOS.grasas);
@@ -961,21 +934,12 @@ function renderSugerencias(){
   if(!macros.length)return'';
   let html='<div class="sugerencia"><div class="titulo">💡 Sugerencias para completar tus macros</div>';
   macros.forEach(m=>{
-    const cat=getCategoriaParaMacro(m.nombre);
-    if(!cat)return;
+    const cat=getCategoriaParaMacro(m.nombre);if(!cat)return;
     const alimentos=getAlimentos().filter(a=>a.cat===cat);
-    let brecha=0;
-    if(m.actual<m.obj.min)brecha=m.obj.min-m.actual;
+    let brecha=0;if(m.actual<m.obj.min)brecha=m.obj.min-m.actual;
     if(brecha<=0)return;
     const candidatos=[];
-    alimentos.forEach(a=>{
-      getPorcionesSugeridas(a).forEach(g=>{
-        const imp=calcularImpacto(a,g);
-        const cubre=imp[m.nombre==='proteina'?'p':m.nombre==='carbos'?'c':'g'];
-        if(cubre<=0)return;
-        candidatos.push({alimento:a,impacto:imp,cubre});
-      });
-    });
+    alimentos.forEach(a=>{getPorcionesSugeridas(a).forEach(g=>{const imp=calcularImpacto(a,g);const cubre=imp[m.nombre==='proteina'?'p':m.nombre==='carbos'?'c':'g'];if(cubre<=0)return;candidatos.push({alimento:a,impacto:imp,cubre})})});
     candidatos.sort((a,b)=>Math.abs(a.cubre-brecha)-Math.abs(b.cubre-brecha));
     let sugerencias=candidatos.filter(c=>!empeoraMacro(c.impacto,t)).slice(0,3);
     let esConservadora=true;
@@ -1052,8 +1016,7 @@ function getPatronesConCustom(lugar,patron){
 // ========== ENTRENO ==========
 function getLugarActual(){return getConfig().lugar}
 function renderEntreno(){
-  const lugar=getLugarActual();
-  const tipo=getSesionTipoHoy();
+  const lugar=getLugarActual();const tipo=getSesionTipoHoy();
   document.getElementById('sesion-hoy-info').innerHTML='<div class="stat"><span>Toca según plantilla</span><span style="color:var(--accent)">'+getNombreDiaHoy()+'</span></div><div class="stat"><span>Sesión elegida hoy</span><span style="color:var(--accent)">'+tipo.toUpperCase()+'</span></div>';
   const cl=document.getElementById('calentamiento-lista');
   cl.innerHTML=CALENTAMIENTO.map(e=>'<div class="item">• '+e.n+' · '+e.reps+'</div>').join('');
@@ -1211,19 +1174,37 @@ function marcarPelvico(){
 
 // ========== DIETA ==========
 let catActual='Proteína';
+let alimentoSeleccionado=null;
 function getAlimentos(){return ALIMENTOS_BASE.concat(load(K.custom))}
 function renderDieta(){
   const cats=['Proteína','Carbohidrato','Verdura','Fruta','Grasa'];
   document.getElementById('dieta-cat').innerHTML=cats.map(c=>'<button class="'+(c===catActual?'active':'')+'" onclick="filtrarCat(\''+c+'\')">'+c+'</button>').join('');
   filtrarDieta();renderListaCustom();
 }
-function filtrarCat(cat){if(cat)catActual=cat;document.querySelectorAll('#dieta-cat button').forEach(b=>b.classList.toggle('active',b.textContent===catActual));filtrarDieta()}
+function filtrarCat(cat){
+  if(cat)catActual=cat;
+  document.querySelectorAll('#dieta-cat button').forEach(b=>b.classList.toggle('active',b.textContent===catActual));
+  document.getElementById('dieta-lista').scrollTop=0;
+  filtrarDieta();
+}
 function filtrarDieta(){
   const q=(document.getElementById('dieta-buscar').value||'').toLowerCase();
   const lista=getAlimentos().filter(a=>a.cat===catActual&&a.n.toLowerCase().includes(q));
-  document.getElementById('dieta-lista').innerHTML=lista.map(a=>'<div class="food-item" onclick="seleccionarAlimento(\''+a.n.replace(/'/g,"\\'")+'\')"><span>'+a.n+'</span><span class="kcal">'+a.k+' kcal</span></div>').join('');
+  const cont=document.getElementById('dieta-lista');
+  cont.innerHTML=lista.map(a=>{
+    const sel=alimentoSeleccionado===a.n?' selected':'';
+    return '<div class="food-item'+sel+'" onclick="seleccionarAlimento(\''+a.n.replace(/'/g,"\\'")+'\')"><span>'+a.n+'</span><span class="kcal">'+a.k+' kcal</span></div>';
+  }).join('');
+  cont.scrollTop=0;
 }
-function seleccionarAlimento(n){document.getElementById('dieta-nombre').value=n;actualizarMacros()}
+function seleccionarAlimento(n){
+  alimentoSeleccionado=n;
+  document.getElementById('dieta-nombre').value=n;
+  document.querySelectorAll('#dieta-lista .food-item').forEach(el=>{
+    el.classList.toggle('selected',el.querySelector('span').textContent===n);
+  });
+  actualizarMacros();
+}
 function actualizarMacros(){
   const n=document.getElementById('dieta-nombre').value;const a=getAlimentos().find(x=>x.n===n);
   if(!a){document.getElementById('dieta-resultado').textContent='→ —';document.getElementById('vista-previa-impacto').innerHTML='';return}
