@@ -402,6 +402,9 @@
     <h3>Datos</h3>
     <button class="big-btn secondary" onclick="exportarCSV()">EXPORTAR CSV</button>
     <button class="big-btn secondary" onclick="exportarJSON()">EXPORTAR JSON</button>
+    <button class="big-btn secondary" onclick="document.getElementById('file-import').click()">IMPORTAR JSON</button>
+    <input type="file" id="file-import" accept=".json" style="display:none" onchange="importarJSON(event)">
+    <p class="hint" id="msg-import"></p>
     <button class="big-btn danger" onclick="borrarTodo()">BORRAR TODOS LOS DATOS</button>
   </div>
 </div>
@@ -1331,7 +1334,7 @@ function renderNivel(){
   renderCalendario();
 }
 
-// ========== EXPORTAR ==========
+// ========== EXPORTAR / IMPORTAR ==========
 function exportarJSON(){
   const data={hoy:load(K.hoy),ent:load(K.ent),dieta:load(K.dieta),custom:load(K.custom),config:getConfig(),extra:load(K.extra),series:loadObj('me_series')||{},reps:loadObj('me_reps')||{},calentamiento:loadObj('me_calentamiento')||{},sesion:loadObj('me_sesion')||{},ejerciciosCustom:getEjerciciosCustom(),sesionTipo:loadObj(K.sesionTipo)||{}};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
@@ -1343,6 +1346,45 @@ function exportarCSV(){
   const filas=[headers.join(',')].concat(d.map(x=>headers.map(h=>'"'+(x[h]||'')+'"').join(',')));
   const blob=new Blob([filas.join('\n')],{type:'text/csv'});const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download='mi-entrenador-'+hoyISO()+'.csv';a.click();
+}
+function importarJSON(event){
+  const file=event.target.files[0];
+  if(!file){return}
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const data=JSON.parse(e.target.result);
+      if(!data||typeof data!=='object'){throw new Error('Archivo no válido');}
+      const clavesEsperadas=['hoy','ent','dieta','custom','config','extra'];
+      const tieneAlguna=clavesEsperadas.some(k=>data[k]!==undefined);
+      if(!tieneAlguna){throw new Error('El archivo no parece un respaldo de Mi Entrenador');}
+      if(!confirm('Esto reemplazará TODOS tus datos actuales. ¿Continuar?')){return}
+      localStorage.removeItem(K.hoy);localStorage.removeItem(K.ent);localStorage.removeItem(K.dieta);localStorage.removeItem(K.custom);localStorage.removeItem(K.config);localStorage.removeItem(K.extra);
+      localStorage.removeItem('me_series');localStorage.removeItem('me_reps');localStorage.removeItem('me_calentamiento');localStorage.removeItem('me_sesion');
+      localStorage.removeItem(K.ejerciciosCustom);localStorage.removeItem(K.sesionTipo);localStorage.removeItem(K.nivel);localStorage.removeItem(K.histNivel);
+      if(data.hoy)save(K.hoy,data.hoy);
+      if(data.ent)save(K.ent,data.ent);
+      if(data.dieta)save(K.dieta,data.dieta);
+      if(data.custom)save(K.custom,data.custom);
+      if(data.config)save(K.config,data.config);
+      if(data.extra)save(K.extra,data.extra);
+      if(data.series)save('me_series',data.series);
+      if(data.reps)save('me_reps',data.reps);
+      if(data.calentamiento)save('me_calentamiento',data.calentamiento);
+      if(data.sesion)save('me_sesion',data.sesion);
+      if(data.ejerciciosCustom)save(K.ejerciciosCustom,data.ejerciciosCustom);
+      if(data.sesionTipo)save(K.sesionTipo,data.sesionTipo);
+      if(data.nivel)save(K.nivel,data.nivel);
+      if(data.histNivel)save(K.histNivel,data.histNivel);
+      document.getElementById('msg-import').textContent='✓ Datos importados. Recargando…';
+      setTimeout(()=>{location.reload()},1500);
+    }catch(err){
+      document.getElementById('msg-import').textContent='✗ Error: '+err.message;
+      setTimeout(()=>document.getElementById('msg-import').textContent='',4000);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value='';
 }
 function borrarTodo(){
   if(confirm('¿Borrar TODOS los datos? No se puede deshacer.')){Object.values(K).forEach(k=>localStorage.removeItem(k));['me_series','me_reps','me_calentamiento','me_sesion'].forEach(k=>localStorage.removeItem(k));location.reload()}
